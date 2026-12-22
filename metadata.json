@@ -1,0 +1,6 @@
+{
+  "name": "KNMI Weer",
+  "description": "Nederlandse weer- en buienradar-app op basis van KNMI-waarnemingen, regenradar, weeralarmen en Open-Meteo HARMONIE-verwachtingen.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

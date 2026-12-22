@@ -1,0 +1,2351 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-app-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-app-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --background: #f4f6f8;
+  --foreground: #0f172a;
+  --muted: #526274;
+  --card: #ffffff;
+  --border: #dde3ea;
+  --accent: #0066a1;
+  --surface-glass: color-mix(in srgb, #ffffff 90%, transparent);
+  --error-bg: #fde8e8;
+  --error-border: #b42318;
+  --error-fg: #5c1010;
+  --stale-fg: #7a4e00;
+  /* Radar timeline: observation tint = accent, forecast tint = amber.
+     Light-theme pending tokens are light tints of the same hue (>= 3:1 vs the
+     fill); dark theme uses darker tints instead. */
+  --radar-timeline-obs: #0066a1;
+  --radar-timeline-forecast: #b45309;
+  --radar-timeline-obs-pending: #9fd0e8;
+  --radar-timeline-forecast-pending: #f8d0aa;
+  --warning-yellow: #F6C51B;
+  --warning-orange: #E87722;
+  --warning-red: #C31F1F;
+  --cloud-scale-bg: transparent;
+  --map-ctrl-btn-bg: color-mix(in srgb, var(--card) 94%, transparent);
+  --map-ctrl-btn-fg: #0f172a;
+  --map-ctrl-group-bg: transparent;
+  --map-ctrl-group-border: 1px solid var(--border);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0b1220;
+    --foreground: #e8edf2;
+    --muted: #94a3b8;
+    --card: #0f172a;
+    --border: #1e293b;
+    --accent: #4da3d9;
+    --surface-glass: color-mix(in srgb, #0f172a 88%, transparent);
+    --error-bg: #3a2228;
+    --error-border: #f1998f;
+    --error-fg: #ffe8e6;
+    --stale-fg: #e4b85c;
+    --radar-timeline-obs: #4da3d9;
+    --radar-timeline-forecast: #fbbf24;
+    --radar-timeline-obs-pending: #0c3044;
+    --radar-timeline-forecast-pending: #4a3500;
+    --warning-yellow: #F6C51B;
+    --warning-orange: #F0923A;
+    --warning-red: #E05656;
+    /* C1: light basemap-like underlay beneath translucent cloud-cover scale */
+    --cloud-scale-bg: #f4f6f8;
+    --map-ctrl-btn-bg: color-mix(in srgb, var(--card) 94%, transparent);
+    --map-ctrl-btn-fg: var(--foreground);
+    --map-ctrl-group-bg: var(--card);
+    --map-ctrl-group-border: 1px solid var(--border);
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #0b1220;
+  --foreground: #e8edf2;
+  --muted: #94a3b8;
+  --card: #0f172a;
+  --border: #1e293b;
+  --accent: #4da3d9;
+  --surface-glass: color-mix(in srgb, #0f172a 88%, transparent);
+  --error-bg: #3a2228;
+  --error-border: #f1998f;
+  --error-fg: #ffe8e6;
+  --stale-fg: #e4b85c;
+  --radar-timeline-obs: #4da3d9;
+  --radar-timeline-forecast: #fbbf24;
+  --radar-timeline-obs-pending: #0c3044;
+  --radar-timeline-forecast-pending: #4a3500;
+  --warning-yellow: #F6C51B;
+  --warning-orange: #F0923A;
+  --warning-red: #E05656;
+  --cloud-scale-bg: #f4f6f8;
+  --map-ctrl-btn-bg: color-mix(in srgb, var(--card) 94%, transparent);
+  --map-ctrl-btn-fg: var(--foreground);
+  --map-ctrl-group-bg: var(--card);
+  --map-ctrl-group-border: 1px solid var(--border);
+}
+
+.cloud-cover-scale {
+  background-color: var(--cloud-scale-bg);
+}
+
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-app-sans), system-ui, -apple-system, sans-serif;
+  min-height: 100dvh;
+}
+
+.map-first-skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 50;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-weight: 600;
+  transform: translateY(-200%);
+  transition: transform 0.15s ease;
+}
+
+.map-first-skip-link:focus {
+  transform: translateY(0);
+}
+
+.map-first-page {
+  position: relative;
+}
+
+.map-first-page,
+.map-first-app {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.map-first-app {
+  display: flex;
+  width: 100%;
+  position: relative;
+}
+
+.map-first-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+/* Keep the MapLibre canvas, markers and controls trapped in this layer. */
+.map-first-map-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.map-first-chrome-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.map-first-chrome-layer > * {
+  pointer-events: auto;
+}
+
+.map-first-search-stack {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 27.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 10%);
+  pointer-events: none;
+}
+
+.map-first-search-stack > * {
+  pointer-events: auto;
+}
+
+.map-first-command-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.map-first-command-head__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+.map-first-search-row--desktop {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.map-first-search-row--desktop > *:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.map-first-mobile-region-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.125rem;
+}
+
+.map-first-notices-root:empty {
+  display: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.map-first-notices-root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  pointer-events: auto;
+}
+
+.map-first-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.map-first-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.map-first-brand__mark {
+  display: inline-flex;
+  height: 1.875rem;
+  width: 1.875rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.map-first-brand__title {
+  display: block;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.map-first-brand__subtitle {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.map-first-search-geo {
+  padding-left: 0.25rem;
+}
+
+.map-first-panel-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.375rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.map-first-panel-toggle:hover {
+  border-color: var(--accent);
+}
+
+.rain-radar-section--map-first {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+
+.rain-radar-chrome-overlay {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  max-width: min(35rem, calc(100% - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--border);
+  background: var(--surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
+  pointer-events: auto;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* D2: chip voor een gedeeld radarbeeld («t» in de URL), als eerste rij in
+   de radarchrome. Kleuren via de bestaande thema-variabelen, dus zichtbaar in
+   licht en donker. */
+.shared-time-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.shared-time-chip__label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «Naar nu»: minstens 44×44 tikdoel, ook op 375 px breed. */
+.shared-time-chip__now {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .map-first-search-stack {
+    top: 0.5rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    padding: 0.45rem;
+    gap: 0.35rem;
+    max-width: none;
+  }
+
+  .map-first-search-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .map-first-search-row > *:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .map-first-search-geo:empty {
+    display: none;
+  }
+
+  .rain-radar-chrome-overlay {
+    left: 0.5rem;
+    right: 0.5rem;
+    max-width: none;
+    bottom: calc(var(--weather-chrome-bottom, 7rem) + 0.25rem);
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+    gap: 0.35rem;
+    padding: 0.45rem 0.55rem;
+  }
+
+  /* Mobile radar bar: play controls; legend + model pill; atmosphere and
+     cloud-cover pills (with their selects) share one row. Every control is
+     a 44×44 tap target. */
+  .rain-radar-chrome-overlay--map-first {
+    border-radius: 0.65rem;
+    max-height: min(62vh, 16rem);
+    overflow: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "controls controls"
+      "legend toggle"
+      "atmosphere clouds";
+    align-items: center;
+    column-gap: 0.5rem;
+    /* Row-gap 0.35rem (5.6px) dekt de -5px hitbox-marge van de
+       Legenda-/modelknoppen, zodat hun 44px-box de rij eronder niet raakt. */
+    row-gap: 0.35rem;
+    padding: 0.35rem 0.55rem;
+  }
+
+  /* Give the layer that shows a select the leftover width, so pill +
+     select stay on one line at 44 px instead of wrapping or shrinking
+     the select below the tap target. */
+  .rain-radar-chrome-overlay--map-first:has(.atmosphere-level-select):not(:has(.cloud-band-select)) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .rain-radar-chrome-overlay--map-first:has(.cloud-band-select):not(:has(.atmosphere-level-select)) {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  /* Legend row: 44 px hitboxes, drawn as ~34 px chips (transparent 5 px
+     top/bottom border + negative margin), so the bar stays short enough to
+     keep the map visible on small phones. */
+  .rain-radar-chrome-overlay--map-first [data-testid="rain-radar-legend"] button,
+  .rain-radar-chrome-overlay--map-first .model-layer--map-first .model-layer-toggle {
+    min-height: 2.75rem;
+    margin-block: -5px;
+    border: 0;
+    border-block: 5px solid transparent;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .rain-radar-chrome-overlay--map-first .rain-radar-legend-strip {
+    min-width: 3.5rem;
+    flex-shrink: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first .model-layer--map-first .model-layer-toggle[aria-pressed="true"] {
+    box-shadow: none;
+  }
+
+  .rain-radar-chrome-overlay--map-first > [data-testid="rain-radar-controls"] {
+    grid-area: controls;
+    min-width: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first > [data-testid="rain-radar-legend"] {
+    grid-area: legend;
+    min-width: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first > .model-layer--map-first {
+    grid-area: toggle;
+    justify-self: end;
+  }
+
+  .rain-radar-chrome-overlay--map-first > .atmosphere-layer--map-first {
+    grid-area: atmosphere;
+    min-width: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first {
+    grid-area: clouds;
+    min-width: 0;
+    width: 100%;
+    justify-content: flex-end;
+    justify-self: stretch;
+  }
+
+  /* Keep the Bewolking chip at the right edge; the band select grows to its left. */
+  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first .cloud-band-label {
+    order: -1;
+  }
+
+  /* No model pill (e.g. not rendered): the legend takes the whole row. */
+  .rain-radar-chrome-overlay--map-first:not(:has(.model-layer--map-first)) {
+    grid-template-areas:
+      "controls controls"
+      "legend legend"
+      "atmosphere clouds";
+  }
+
+  /* D2: gedeelde tijd actief — de chip krijgt een eigen eerste rij, zodat de
+     bedieningsrij en de compacte bovenbalk niet meeschuiven of overstromen. */
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared {
+    grid-template-areas:
+      "chip chip"
+      "controls controls"
+      "legend toggle"
+      "atmosphere clouds";
+  }
+
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:not(:has(.model-layer--map-first)) {
+    grid-template-areas:
+      "chip chip"
+      "controls controls"
+      "legend legend"
+      "atmosphere clouds";
+  }
+
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:has(
+      [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
+    ),
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:has(
+      [data-testid="rain-radar-legend"] button[aria-expanded="true"]
+    ) {
+    grid-template-areas:
+      "chip chip"
+      "controls controls"
+      "atmosphere clouds"
+      "toggle toggle"
+      "legend legend";
+  }
+
+  .rain-radar-chrome-overlay--map-first > .shared-time-chip {
+    grid-area: chip;
+  }
+
+  /* Ingeklapte mini-balk: de chip staat op een eigen volle rij boven de
+     playknop, klok en uitklapknop (in plaats van de balk te laten overstromen). */
+  .rain-radar-chrome-overlay--mini.rain-radar-chrome-overlay--shared {
+    flex-wrap: wrap;
+  }
+
+  .rain-radar-chrome-overlay--mini.rain-radar-chrome-overlay--shared > .shared-time-chip {
+    flex-basis: 100%;
+  }
+
+  /* Legenda open: layer pills stay on one row, above the sheet and below
+     the search card. Reserve ~5.5rem of map so Amsterdam stays visible,
+     but keep the bar tall enough that rain + temperature (or cloud) scales
+     still fit without scrolling under the sheet. */
+  .rain-radar-chrome-overlay--map-first:has(
+      [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
+    ),
+  .rain-radar-chrome-overlay--map-first:has(
+      [data-testid="rain-radar-legend"] button[aria-expanded="true"]
+    ) {
+    max-height: calc(
+      100dvh - var(--weather-chrome-bottom, 7rem) - var(--map-header-bottom, 5.5rem) - 5.5rem
+    );
+    overflow-x: hidden;
+    overflow-y: auto;
+    align-items: stretch;
+    align-content: start;
+    grid-template-areas:
+      "controls controls"
+      "atmosphere clouds"
+      "toggle toggle"
+      "legend legend";
+  }
+
+  .map-first-app[data-sheet-snap="expanded"] .rain-radar-chrome-overlay {
+    display: none;
+  }
+
+  .rain-radar-section--map-first .maplibregl-ctrl-top-right {
+    top: calc(0.5rem + var(--map-mobile-search-offset, 3.25rem));
+  }
+
+  .radar-range-input--slim {
+    height: 0.35rem;
+  }
+}
+
+.map-first-app .weather-bottom-sheet {
+  z-index: 2;
+}
+
+.map-first-app .weather-side-panel {
+  position: relative;
+  z-index: 2;
+}
+
+.weather-side-panel {
+  flex: 0 0 auto;
+  width: 0;
+  overflow: hidden;
+  border-left: 0 solid var(--border);
+  background: var(--card);
+  transition:
+    width 280ms ease,
+    border-width 280ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-side-panel,
+  .weather-bottom-sheet {
+    transition: none;
+  }
+}
+
+.weather-side-panel--open {
+  width: min(27rem, 92vw);
+  border-left-width: 1px;
+}
+
+.weather-side-panel__inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: min(27rem, 92vw);
+}
+
+.weather-side-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.weather-side-panel__scroll {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.875rem 1rem 1.25rem;
+  background: var(--background);
+}
+
+.weather-bottom-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 12%);
+  border-radius: 1rem 1rem 0 0;
+  transition: transform 280ms ease;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.weather-bottom-sheet--peek {
+  transform: translateY(0);
+}
+
+.weather-bottom-sheet--expanded {
+  transform: translateY(0);
+  height: min(85dvh, 900px);
+  max-height: 88dvh;
+}
+
+@media (max-width: 1023px) {
+  .map-first-app[data-sheet-snap="expanded"] .weather-bottom-sheet--expanded {
+    top: var(--map-header-bottom, 5.5rem);
+    bottom: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  .weather-bottom-sheet--expanded .weather-bottom-sheet__peek--hidden {
+    display: none;
+  }
+}
+
+.weather-bottom-sheet__toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  padding: 0.5rem 1rem 0;
+}
+
+.weather-bottom-sheet__handle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  touch-action: none;
+  cursor: grab;
+  padding-bottom: 0.15rem;
+}
+
+.weather-bottom-sheet__grab {
+  width: 2.5rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.weather-bottom-sheet__expand-btn {
+  align-self: center;
+  border: 1px solid var(--border);
+  background: var(--background);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-height: 2.75rem;
+}
+
+.weather-bottom-sheet__peek {
+  flex-shrink: 0;
+}
+
+.weather-bottom-sheet--expanded .weather-bottom-sheet__body {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 1rem 1rem;
+}
+
+/* Theme control spans the sheet width so each option gets a wide touch target. */
+.weather-bottom-sheet__body [data-testid="theme-toggle"] {
+  display: flex;
+  width: 100%;
+}
+
+.weather-bottom-sheet__body [data-testid="theme-toggle"] > button {
+  flex: 1 1 0;
+}
+
+/* MapLibre container: inherit the app font; neutral background while tiles load.
+   The OSM underlay is greyed via raster-saturation -1 in the map style itself. */
+.maplibregl-map {
+  font-family: inherit;
+  background: #d8dde3;
+}
+
+.weather-side-panel [data-testid="forecast-table"] {
+  min-width: 0;
+  width: 100%;
+  table-layout: auto;
+  font-size: 0.8125rem;
+}
+
+.weather-side-panel [data-testid="forecast-table"] th,
+.weather-side-panel [data-testid="forecast-table"] td {
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+  overflow: visible;
+  white-space: normal;
+  word-break: keep-all;
+  hyphens: none;
+  vertical-align: middle;
+}
+
+.weather-side-panel [data-testid="forecast-table-wrap"] .overflow-x-auto {
+  overflow-x: hidden;
+}
+
+.weather-side-panel__scroll {
+  overflow-x: hidden;
+}
+
+.rain-radar-map--fullscreen .maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 0.25rem 0 0 0;
+}
+
+.rain-radar-map--fullscreen .maplibregl-ctrl-attrib a {
+  color: var(--muted);
+}
+
+@media (min-width: 1024px) {
+  .rain-radar-map--fullscreen .maplibregl-ctrl-top-right {
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+
+  .map-first-app--panel-open .rain-radar-map--fullscreen .maplibregl-ctrl-top-right {
+    right: 0.75rem;
+  }
+}
+
+.rain-radar-map--fullscreen .maplibregl-ctrl-group {
+  background: var(--map-ctrl-group-bg);
+  border: var(--map-ctrl-group-border);
+}
+
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button {
+  background: var(--map-ctrl-btn-bg);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button + button {
+  border-top-color: var(--border);
+}
+
+/* C1: paint MapLibre zoom icons through a currentColor mask so they stay crisp
+   in both light and dark themes (stock MapLibre SVGs hardcode #333). */
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+  background-image: none;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 50%;
+  mask-position: 50%;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon {
+  -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
+}
+
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+  -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
+}
+
+/* B1: "3D" toggle under the zoom buttons (same size and stack). */
+.maplibregl-ctrl-group .map-3d-control__button {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--map-ctrl-btn-fg);
+}
+
+.maplibregl-ctrl-group button.map-3d-control__button--on,
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on {
+  background-color: var(--accent);
+  color: var(--card);
+}
+
+/* MapLibre ships `.maplibregl-ctrl button:not(:disabled):hover/:active`
+   (specificity 0,3,1, loaded after this file) which would repaint the
+   pressed button light grey while the text stays white. These variants
+   (0,4,1 and up) always win, so the on-state stays blue in every pointer
+   state, with or without the fullscreen wrapper. */
+.maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):hover,
+.maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):active,
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):hover,
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):active {
+  background-color: var(--accent);
+  color: var(--card);
+}
+
+.maplibregl-ctrl-group .map-3d-control__button:focus-visible,
+.maplibregl-ctrl-group .map-recenter-control__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* B3: "Terug naar locatie" under the 3D button (same 29px control). */
+.map-recenter-control[hidden] {
+  display: none;
+}
+
+.maplibregl-ctrl-group .map-recenter-control__button {
+  color: var(--map-ctrl-btn-fg);
+}
+
+.map-recenter-control__icon {
+  display: block;
+  width: 13px;
+  height: 13px;
+  margin: 7px auto 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.map-recenter-control__icon::before,
+.map-recenter-control__icon::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+
+.map-recenter-control__icon::before {
+  width: 2px;
+  height: 17px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.map-recenter-control__icon::after {
+  width: 17px;
+  height: 2px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* The radar frame is painted on the map canvas itself, so unlike the old
+   separate overlay image layer it can never block map interaction. */
+
+.focus-ring:focus {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.radar-range-input {
+  min-height: 24px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  margin-top: -10px;
+  margin-bottom: -10px;
+}
+
+/* --- Radar timeline: waarneming | nu | verwachting --- */
+
+/* --radar-split is set inline as a unitless fraction 0..1 (nowIndex / (len-1)).
+   --radar-split-pos converts it to the thumb-center position, accounting
+   for the 16px thumb: 8px + (100% - 16px) * split. */
+.radar-timeline-scope {
+  --radar-split-pos: calc(8px + (100% - 16px) * var(--radar-split, 1));
+  position: relative;
+}
+
+.radar-timeline-slider {
+  position: relative;
+  display: block;
+}
+
+.radar-timeline-track {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--radar-timeline-obs) 0,
+    var(--radar-timeline-obs) var(--radar-split-pos),
+    var(--radar-timeline-forecast) var(--radar-split-pos),
+    var(--radar-timeline-forecast) 100%
+  );
+  pointer-events: none;
+}
+
+/* Buffer fill for frames that are still loading: a dimmed full-width track
+   behind the full-colour track (which is masked to the loaded bands).
+   Same geometry as .radar-timeline-track, so layout/CLS is unchanged. */
+.radar-timeline-buffer {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--radar-timeline-obs-pending) 0,
+    var(--radar-timeline-obs-pending) var(--radar-split-pos),
+    var(--radar-timeline-forecast-pending) var(--radar-split-pos),
+    var(--radar-timeline-forecast-pending) 100%
+  );
+  pointer-events: none;
+}
+
+/* Short status next to the clock while frames are still loading. */
+.radar-timeline-loading-frames {
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* Map-first mobile: do not add a row (that shrank the visible map on 375×667).
+   Sit under the clock, left of the collapse button, inside the 44px play row. */
+@media (max-width: 1023px) {
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-loading-frames {
+    position: absolute;
+    right: 2.75rem;
+    top: 1.65rem;
+    z-index: 3;
+    line-height: 1;
+    margin: 0;
+    padding: 0 2px;
+    pointer-events: none;
+  }
+}
+
+.radar-timeline-range {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.radar-timeline-range.radar-range-input {
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
+}
+
+@media (max-width: 1023px) {
+  .radar-timeline-range.radar-range-input,
+  .radar-timeline-range.radar-range-input.radar-range-input--slim {
+    height: 18px;
+    min-height: 18px;
+  }
+
+  .radar-timeline-range::-webkit-slider-runnable-track {
+    height: 18px;
+  }
+
+  .radar-timeline-range::-webkit-slider-thumb {
+    margin-top: 1px;
+  }
+}
+
+.radar-timeline-range:disabled {
+  cursor: default;
+}
+
+.radar-timeline-range::-webkit-slider-runnable-track {
+  height: 24px;
+  background: transparent;
+}
+
+.radar-timeline-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+.radar-timeline-range::-moz-range-track {
+  height: 24px;
+  background: transparent;
+}
+
+.radar-timeline-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+.radar-timeline-labels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.radar-timeline-labels--compact {
+  margin-top: 0;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.radar-timeline-labels--compact .radar-timeline-now-text {
+  font-size: 9px;
+}
+
+.radar-timeline-label--forecast {
+  color: var(--radar-timeline-forecast);
+  font-weight: 600;
+}
+
+.radar-timeline-now {
+  position: absolute;
+  top: 50%;
+  left: clamp(0.9rem, var(--radar-split-pos), calc(100% - 0.9rem));
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--foreground);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.radar-timeline-now-tick {
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--foreground);
+}
+
+.radar-timeline-now-text {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.radar-timeline-clocks {
+  position: relative;
+}
+
+.radar-timeline-clock-now {
+  position: absolute;
+  left: var(--radar-split-pos);
+  transform: translateX(-50%);
+}
+
+.radar-timeline-clock--forecast {
+  color: var(--radar-timeline-forecast);
+}
+
+
+.radar-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.radar-marker-label {
+  margin-bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 0.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.radar-marker-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--foreground);
+  background: rgb(255 255 255 / 95%);
+  box-sizing: border-box;
+}
+
+/* --- KNMI station temperature markers (inside the map container) --- */
+
+.maplibregl-map .maplibregl-marker.station-marker {
+  /* Above the deck overlays (buildings + atmosphere arrows, z-index 1), under
+     the place pin — arrows never slice through a chip. */
+  z-index: 2;
+}
+
+/* Building overlay sits on the map canvas, under every marker. */
+.maplibregl-canvas-container > .deck-map-overlay {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.map-3d-loading {
+  position: absolute;
+  z-index: 5;
+  left: 0.75rem;
+  top: 42%;
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+/* The location marker stays on top of the station markers, without pointer events. */
+.maplibregl-map .maplibregl-marker.radar-marker {
+  z-index: 3;
+}
+
+/* Zoom controls stay above every marker. */
+.maplibregl-map .maplibregl-ctrl-top-left,
+.maplibregl-map .maplibregl-ctrl-top-right,
+.maplibregl-map .maplibregl-ctrl-bottom-left,
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  z-index: 6;
+}
+
+.station-marker {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.station-marker__temp {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wind-only stations: arrow (pointing where the wind blows to) + Bft. */
+.station-marker__arrow {
+  display: inline-flex;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: 3px;
+  color: var(--accent);
+  transform-origin: 50% 50%;
+}
+
+.station-marker__arrow svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.station-marker__arrow[hidden],
+.station-marker--dot .station-marker__arrow {
+  display: none;
+}
+
+/* Weather pictogram (nearest model point) left of the temperature. */
+.station-marker__icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  /* Keep the chip as tall as a text-only chip. */
+  margin: -1px 3px -1px -2px;
+}
+
+.station-marker__icon svg {
+  display: block;
+}
+
+.station-marker__icon[hidden],
+.station-marker--dot .station-marker__icon {
+  display: none;
+}
+
+.station-marker--wind {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Hidden by the collision layout (another marker or the place label wins). */
+.station-marker--hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Below the chip zoom the marker is a small dot without text (still focusable). */
+.station-marker--dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.station-marker--dot .station-marker__temp {
+  display: none;
+}
+
+.station-marker--selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.station-marker:focus {
+  outline: none;
+}
+
+/* Same ring as the shared .focus-ring style. */
+.station-marker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Touch devices: at least a 32x32px touch target via padding. */
+@media (pointer: coarse) {
+  .station-marker--chip {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 8px 10px;
+  }
+
+  .station-marker--dot {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .station-marker--dot::before {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+
+  .station-marker--dot.station-marker--selected::before {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
+/* No transitions on markers/popover; explicitly none for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .station-marker,
+  .station-popover {
+    transition: none;
+  }
+}
+
+/* --- Station measurement popover (rendered inside the map container) --- */
+
+.station-popover-host {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.station-popover {
+  position: absolute;
+  width: max-content;
+  max-width: 15rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  pointer-events: auto;
+  font-size: 12px;
+}
+
+.station-popover__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.station-popover__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.station-popover__close {
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--background);
+  color: var(--muted);
+  width: 24px;
+  height: 24px;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.station-popover__rows {
+  margin-top: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.station-popover__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.station-popover__note {
+  margin-top: 0.4rem;
+  max-width: 13rem;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.station-popover__row dt {
+  color: var(--muted);
+}
+
+.station-popover__row dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* --- Atmosphere arrow tooltip (rendered inside the map container) --- */
+
+.atmosphere-tooltip-host {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.atmosphere-tooltip {
+  position: absolute;
+  width: max-content;
+  max-width: 13rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  /* Never intercepts map gestures, station chips or radar chrome. */
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.atmosphere-tooltip__title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.atmosphere-tooltip__rows {
+  margin-top: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.atmosphere-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.atmosphere-tooltip__row dt {
+  color: var(--muted);
+}
+
+.atmosphere-tooltip__row dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere-tooltip {
+    transition: none;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+/*
+ * "Verwachting (model)" grid labels (A5): a compact, slightly translucent
+ * pill in the UI theme colours, so the icon + "9°" stays legible over the
+ * light basemap, blue radar rain and the yellow warning hatch in light and
+ * dark mode alike (foreground on card is ~13:1, and 85% opacity keeps the
+ * composited pill well above 4.5:1 even over the hatch). Deliberately
+ * subtler than the solid station chips — no border, italic text, soft
+ * shadow — so model values are never mistaken for KNMI measurements.
+ * Not interactive.
+ */
+.maplibregl-map .maplibregl-marker.model-grid-label {
+  padding: 1px 6px;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  color: var(--foreground);
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.model-grid-label {
+  padding: 1px 6px;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  color: var(--foreground);
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.station-popover__condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.model-grid-label__icon {
+  display: inline-flex;
+  vertical-align: -3px;
+  margin-right: 2px;
+  margin-left: -1px;
+  /* Slightly faded: the pictogram is background info next to the temperature. */
+  opacity: 0.9;
+}
+
+.model-grid-label__icon[hidden] {
+  display: none;
+}
+
+.model-grid-label__icon svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.model-grid-label--hidden {
+  visibility: hidden;
+}
+
+/* While the model layer is on, KNMI stations step back (still clickable). */
+.station-marker--dimmed:not(:hover):not(:focus-visible) {
+  opacity: 0.5;
+}
+
+/* Shared pill toggle for optional map layers (Model, Atmosphere, Clouds). */
+.map-layer-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.map-layer-toggle__check {
+  display: none;
+  font-weight: 700;
+}
+
+.map-layer-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.map-layer-toggle[aria-pressed="true"] .map-layer-toggle__check {
+  display: inline;
+}
+
+.model-layer-toggle[aria-pressed="true"] .model-layer-swatch {
+  display: none;
+}
+
+.model-layer-swatch {
+  display: inline-block;
+  padding: 0 3px;
+  border: 1px solid rgb(0 0 0 / 0.18);
+  border-radius: 3px;
+  color: #555;
+  background: #fff;
+  font-size: 10px;
+  font-style: italic;
+  line-height: 14px;
+}
+
+.cloud-layer-toggle {
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.atmosphere-level-select,
+.cloud-band-select {
+  max-width: 11.5rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* Mobile: the pill is a full 44 px tap target in the legend row. */
+@media (max-width: 1023px) {
+  .model-layer--map-first .model-layer-toggle {
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+  }
+}
+
+/* "Zoom uit voor het modelraster": floats over the map, never in the bar.
+   Desktop: top-right (the search card is top-left); mobile: just above the
+   radar bar. */
+.model-zoom-hint {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .model-zoom-hint {
+    top: auto;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--weather-chrome-bottom, 7rem) + 10.25rem);
+  }
+}
+
+
+
+
+
+/* ---------- Collapsible mobile chrome ---------- */
+
+/* 44×44 icon buttons used by the collapse toggles and the compact bars. */
+.map-first-chrome-icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Chevron points up = "fold away"; down = "unfold". */
+.map-first-chrome-icon-button[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+/* Bottom bars unfold upwards: up = unfold, down = fold away. */
+.map-first-chrome-icon-button--bottom[aria-expanded="false"] svg {
+  transform: none;
+}
+
+.map-first-chrome-icon-button--bottom[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.map-first-compact-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.map-first-compact-bar__place {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-left: 0.4rem;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  /* The brand row is desktop-only (the base rule above overrode `hidden`). */
+  .map-first-brand {
+    display: none;
+  }
+
+  .map-first-search-stack--collapsed {
+    padding: 0.35rem;
+  }
+
+  /* Mini radar bar: play, time, unfold. */
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--mini {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem;
+    max-height: none;
+  }
+
+  .rain-radar-chrome-overlay--mini ~ .model-zoom-hint {
+    bottom: calc(var(--weather-chrome-bottom, 7rem) + 4.25rem);
+  }
+}
+
+@media (max-width: 1023px) {
+  .atmosphere-layer--map-first .atmosphere-layer-toggle,
+  .atmosphere-layer--map-first .atmosphere-level-select,
+  .cloud-layer--map-first .cloud-layer-toggle,
+  .cloud-layer--map-first .cloud-band-select {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    font-size: 0.75rem;
+  }
+
+  /* In the shared atmosphere/clouds row each cell is only half the bar
+     wide: keep pill + select on one line (text ellipsizes, full labels
+     stay in the opened list). */
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first,
+  .rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer-toggle,
+  .rain-radar-chrome-overlay--map-first .cloud-layer-toggle {
+    flex-shrink: 1;
+    min-width: 2.75rem;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer-toggle [data-testid="atmosphere-toggle-label"],
+  .rain-radar-chrome-overlay--map-first .cloud-layer-toggle [data-testid="clouds-toggle-label"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  /* D1: de Bewolking-chip krimpt niet tot "Bew…"; het label blijft
+     compleet en de bandselect links ervan neemt de resterende breedte. */
+  .rain-radar-chrome-overlay--map-first .cloud-layer--map-first .cloud-layer-toggle {
+    flex-shrink: 0;
+    overflow: visible;
+  }
+
+  .rain-radar-chrome-overlay--map-first
+    .cloud-layer--map-first
+    .cloud-layer-toggle
+    [data-testid="clouds-toggle-label"] {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .atmosphere-layer--map-first .atmosphere-level-label,
+  .cloud-layer--map-first .cloud-band-label {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 2.75rem;
+    width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .atmosphere-layer--map-first .atmosphere-level-select,
+  .cloud-layer--map-first .cloud-band-select {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 2.75rem;
+    max-width: 100%;
+  }
+}
+
+.rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first,
+.rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
+  flex: 1 1 auto;
+}
+
+.weather-warning-badge--yellow {
+  background: var(--warning-yellow);
+  color: #1a2332;
+}
+
+.weather-warning-badge--orange {
+  background: var(--warning-orange);
+  color: #1a1408;
+}
+
+.weather-warning-badge--red {
+  background: var(--warning-red);
+  color: #fff;
+}
+
+/* C3 continuous forecast: day-row min/max and wind must stay on one line
+   and must not clip the compass (ZW, NO) on 375. */
+[data-testid="forecast-48h"] .forecast-day-minmax,
+[data-testid="forecast-48h"] .forecast-day-wind,
+[data-testid="forecast-48h"] .forecast-row-wind,
+[data-testid="forecast-48h"] .forecast-hour-wind {
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* C3: day-row date and precipitation stay on one line as well. Inside the
+   side panel the td rule above (white-space: normal) outranks Tailwind's
+   whitespace-nowrap, so the panel-scoped selectors are needed; the plain
+   forecast-48h selectors keep the bottom sheet consistent. */
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-date,
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-precip,
+[data-testid="forecast-48h"] .forecast-day-date,
+[data-testid="forecast-48h"] .forecast-day-precip {
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* D1: de neerslagkolomkop («Neerslag») moet in de panel-layout op 375 en 1280
+   op één regel passen, met ruimte tot de windkolom. De side-panel-scoped
+   selector is nodig omdat de th-regel (white-space: normal) anders wint. */
+.weather-side-panel [data-testid="forecast-table"] .forecast-precip-col,
+[data-testid="forecast-48h"] .forecast-precip-col {
+  white-space: nowrap;
+  overflow: visible;
+  letter-spacing: 0;
+  padding-right: 0.35rem;
+}
+
+@media (max-width: 1023px) {
+  .weather-side-panel [data-testid="forecast-table"] .forecast-precip-col,
+  [data-testid="forecast-48h"] .forecast-precip-col {
+    font-size: 0.6875rem;
+    letter-spacing: 0;
+  }
+}
+
+/* C4: ensemble spread stays on one muted line under each day row. */
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-spread,
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-spread-cell,
+[data-testid="forecast-48h"] .forecast-day-spread,
+[data-testid="forecast-48h"] .forecast-day-spread-cell {
+  white-space: nowrap;
+  overflow: visible;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* C4: rem-based size so the spread line never drops below 12px when the
+   table itself is 0.75rem (mobile sheet at 375). */
+[data-testid="forecast-48h"] .forecast-day-spread {
+  font-size: 0.75rem;
+}
+
+@media (max-width: 639px) {
+  [data-testid="forecast-48h"] .forecast-cloud-col {
+    display: none;
+  }
+
+  [data-testid="forecast-48h"] [data-testid="forecast-table"] {
+    font-size: 0.75rem;
+  }
+}
+
+
+/* 375 px: shorter visual clock so it does not run under the collapse button.
+   Accessible text stays the full «min geleden» wording. */
+.radar-clock-compact-short {
+  display: none;
+}
+@media (max-width: 375px) {
+  .radar-clock-compact-long {
+    display: none;
+  }
+  .radar-clock-compact-short {
+    display: inline;
+  }
+}
+
+/* ---------- D2: favorieten en deelbare link ---------- */
+
+.map-first-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+/* ---------- Redesign & EuroWeer additions ---------- */
+
+/* Segmented NL | Europa switcher */
+.region-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  flex-shrink: 0;
+}
+
+.region-switcher__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.55rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.region-switcher__btn:hover {
+  color: var(--foreground);
+}
+
+.region-switcher__btn--active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.region-switcher__btn--active:hover {
+  color: #ffffff;
+}
+
+/* Desktop radar dock: keep optional layer toggles compact in a clean horizontal row */
+@media (min-width: 1024px) {
+  .rain-radar-chrome-overlay--map-first {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.5rem;
+  }
+
+  .rain-radar-chrome-overlay--map-first > .shared-time-chip,
+  .rain-radar-chrome-overlay--map-first > [data-testid="rain-radar-controls"],
+  .rain-radar-chrome-overlay--map-first > [data-testid="rain-radar-legend"] {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first > .model-layer--map-first,
+  .rain-radar-chrome-overlay--map-first > .atmosphere-layer--map-first,
+  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first {
+    flex: 0 1 auto;
+  }
+
+  /* Hide verbose captions on desktop when layer is off so all 3 toggles sit on 1 crisp row */
+  .rain-radar-chrome-overlay--map-first
+    :is(.model-layer--map-first, .atmosphere-layer--map-first, .cloud-layer--map-first):has(
+      > button[aria-pressed="false"]
+    )
+    > span[id] {
+    display: none;
+  }
+
+  .map-first-search-row--desktop .map-first-chrome-icon-button,
+  .map-first-search-row--desktop .geolocation-button--icon {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .map-first-compact-bar .region-switcher__btn {
+    padding: 0.2rem 0.42rem;
+    font-size: 0.6875rem;
+  }
+}
+
+/* Clickable European city temperature chips */
+.maplibregl-map .maplibregl-marker.eu-city-marker {
+  z-index: 3;
+}
+
+.eu-city-marker {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface-glass);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 14%);
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.eu-city-marker:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.eu-city-marker--selected,
+.eu-city-marker--active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.eu-city-marker__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.eu-city-marker--selected .eu-city-marker__icon,
+.eu-city-marker--active .eu-city-marker__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 22%);
+}
+
+.eu-city-marker__name {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.eu-city-marker__temp {
+  font-family: var(--font-app-mono), ui-monospace, monospace;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+}
+
+.eu-city-marker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Animated Weather Pictograms (map chips & side panel) ---------- */
+
+.weather-glyph {
+  overflow: visible;
+}
+
+.weather-glyph__anim {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.weather-glyph__anim--sun-rays {
+  animation: weather-sun-spin 18s linear infinite;
+}
+
+.weather-glyph__anim--sun-core {
+  animation: weather-sun-pulse 3.4s ease-in-out infinite;
+}
+
+.weather-glyph__anim--moon {
+  animation: weather-moon-sway 5.6s ease-in-out infinite;
+}
+
+.weather-glyph__anim--cloud {
+  animation: weather-cloud-drift 4.8s ease-in-out infinite;
+}
+
+.weather-glyph__anim--fog-1 {
+  animation: weather-fog-drift-a 4.4s ease-in-out infinite;
+}
+
+.weather-glyph__anim--fog-2 {
+  animation: weather-fog-drift-b 4.8s ease-in-out infinite;
+}
+
+.weather-glyph__anim--rain-1 {
+  animation: weather-rain-fall 1.15s ease-in infinite;
+}
+
+.weather-glyph__anim--rain-2 {
+  animation: weather-rain-fall 1.15s ease-in 0.38s infinite;
+}
+
+.weather-glyph__anim--rain-3 {
+  animation: weather-rain-fall 1.15s ease-in 0.76s infinite;
+}
+
+.weather-glyph__anim--drizzle-1 {
+  animation: weather-drizzle-drop 1.55s ease-in-out infinite;
+}
+
+.weather-glyph__anim--drizzle-2 {
+  animation: weather-drizzle-drop 1.55s ease-in-out 0.52s infinite;
+}
+
+.weather-glyph__anim--drizzle-3 {
+  animation: weather-drizzle-drop 1.55s ease-in-out 1.04s infinite;
+}
+
+.weather-glyph__anim--snow-1 {
+  animation: weather-snow-fall 2.6s ease-in-out infinite;
+}
+
+.weather-glyph__anim--snow-2 {
+  animation: weather-snow-fall 2.6s ease-in-out 1.3s infinite;
+}
+
+.weather-glyph__anim--bolt {
+  animation: weather-bolt-flash 2.8s ease-in-out infinite;
+}
+
+@keyframes weather-sun-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes weather-sun-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes weather-moon-sway {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes weather-cloud-drift {
+  0%,
+  100% {
+    transform: translate3d(-0.85px, 0, 0);
+  }
+  50% {
+    transform: translate3d(0.85px, -0.35px, 0);
+  }
+}
+
+@keyframes weather-fog-drift-a {
+  0%,
+  100% {
+    transform: translate3d(-1.25px, 0, 0);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translate3d(1.25px, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes weather-fog-drift-b {
+  0%,
+  100% {
+    transform: translate3d(1.25px, 0, 0);
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(-1.25px, 0, 0);
+    opacity: 0.58;
+  }
+}
+
+@keyframes weather-rain-fall {
+  0% {
+    transform: translate3d(0.55px, -1.6px, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(-0.75px, 2.2px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes weather-drizzle-drop {
+  0% {
+    transform: translate3d(0, -1.35px, 0);
+    opacity: 0.15;
+  }
+  35% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-0.35px, 1.85px, 0);
+    opacity: 0.1;
+  }
+}
+
+@keyframes weather-snow-fall {
+  0% {
+    transform: translate3d(-0.7px, -1.25px, 0) rotate(0deg);
+    opacity: 0.25;
+  }
+  35% {
+    transform: translate3d(0.75px, 0.2px, 0) rotate(60deg);
+    opacity: 1;
+  }
+  75% {
+    transform: translate3d(-0.65px, 1.35px, 0) rotate(120deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0.5px, 2.1px, 0) rotate(180deg);
+    opacity: 0.2;
+  }
+}
+
+@keyframes weather-bolt-flash {
+  0%,
+  56%,
+  100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  60% {
+    opacity: 0.2;
+    transform: scale(0.95);
+  }
+  64% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  70% {
+    opacity: 0.35;
+    transform: scale(0.98);
+  }
+  74% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  84% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-glyph__anim {
+    animation: none !important;
+  }
+}
+
+/* Dark theme canvas fallback behind raster tiles */
+:root[data-theme="dark"] .maplibregl-map {
+  background: #0b1220;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .maplibregl-map {
+    background: #0b1220;
+  }
+}
