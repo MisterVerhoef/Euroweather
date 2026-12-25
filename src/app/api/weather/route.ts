@@ -6,6 +6,7 @@ import { CACHE_REVALIDATE_SECONDS } from "@/lib/weather/constants";
 import { WeatherUpstreamError } from "@/lib/weather/errors";
 import { getWeatherForecast } from "@/lib/weather/open-meteo";
 import type { WeatherErrorBody } from "@/lib/weather/types";
+import { getUvIndexSafe } from "@/lib/weather/uv";
 import { parseWeatherQueryParams } from "@/lib/weather/validation";
 
 export const dynamic = "force-dynamic";
@@ -32,16 +33,17 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const [forecast, ensemble] = await Promise.all([
+    const [forecast, ensemble, uvIndex] = await Promise.all([
       getWeatherForecast(parsed.lat, parsed.lon, region),
       getEnsembleSpreadSafe(parsed.lat, parsed.lon),
+      getUvIndexSafe(parsed.lat, parsed.lon),
     ]);
 
     return NextResponse.json(
-      { ...forecast, ensemble },
+      { ...forecast, ensemble, ...(uvIndex ? { uvIndex } : {}) },
       {
         headers: {
-          "Cache-Control": `public, s-maxage=${CACHE_REVALIDATE_SECONDS}, stale-while-revalidate=600`,
+          "Cache-Control": `public, max-age=300, s-maxage=${CACHE_REVALIDATE_SECONDS}, stale-while-revalidate=600`,
         },
       },
     );

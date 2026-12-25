@@ -70,6 +70,40 @@ export function takeNextHours(
   return hourly.slice(0, count);
 }
 
+/** Floor a local ISO timestamp (YYYY-MM-DDTHH:MM) to the start of its hour. */
+export function floorToLocalHour(localIso: string): string | null {
+  const match = localIso.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):\d{2}/);
+  if (!match) {
+    return null;
+  }
+  return `${match[1]}T${match[2]}:00`;
+}
+
+/**
+ * Trim today's forecast so it begins `hoursBack` hours before the current hour
+ * (clamped to 00:00 of the current day so yesterday is never pulled into "Vandaag").
+ */
+export function hourlyFromPreviousHour(
+  hourly: WeatherConditions[],
+  currentTime: string,
+  hoursBack = 1,
+): WeatherConditions[] {
+  const floored = floorToLocalHour(currentTime);
+  if (!floored || hourly.length === 0) {
+    return hourly;
+  }
+  const match = floored.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):00$/);
+  if (!match) {
+    return hourly;
+  }
+  const todayKey = match[1];
+  const currentHour = Number(match[2]);
+  const startHour = Math.max(0, currentHour - Math.max(0, Math.floor(hoursBack)));
+  const cutoff = `${todayKey}T${String(startHour).padStart(2, "0")}:00`;
+  const filtered = hourly.filter((h) => h.time >= cutoff);
+  return filtered.length > 0 ? filtered : hourly;
+}
+
 /** Chart/table boundary label: Vandaag, Morgen, or short weekday (Za, …). */
 export function daySeparatorChartLabel(
   dayKey: string,
@@ -105,6 +139,19 @@ export function filterThreeHourSlots(
   hourly: WeatherConditions[],
 ): WeatherConditions[] {
   return hourly.filter((h) => isThreeHourSlot(h.time));
+}
+
+/**
+ * 3-hourly forecast slots that always preserve the opening hour of the slice
+ * (one hour back from the current hour) even when it does not fall on a 3-hour boundary.
+ */
+export function filterForecastThreeHourSlots(
+  hourly: WeatherConditions[],
+): WeatherConditions[] {
+  if (hourly.length === 0) {
+    return [];
+  }
+  return hourly.filter((h, index) => index === 0 || isThreeHourSlot(h.time));
 }
 
 export function chartSixHourTickIndices(hourly: WeatherConditions[]): number[] {

@@ -92,7 +92,7 @@ function loadMaplibreDeck(): Promise<MaplibreDeckModule> {
 
 function loadLayersDeck(): Promise<LayersDeckModule> {
   if (!layersDeckPromise) {
-    layersDeckPromise = import("@deck.gl/layers").then((mod) => ({
+    layersDeckPromise = import("./deck-layers-loader").then((mod) => ({
       IconLayer: mod.IconLayer as LayersDeckModule["IconLayer"],
       SolidPolygonLayer: mod.SolidPolygonLayer as LayersDeckModule["SolidPolygonLayer"],
     }));
@@ -102,12 +102,9 @@ function loadLayersDeck(): Promise<LayersDeckModule> {
 
 function loadBuildingsDeck(): Promise<BuildingsDeckModules> {
   if (!buildingsDeckPromise) {
-    buildingsDeckPromise = Promise.all([
-      import("@deck.gl/geo-layers"),
-      import("@loaders.gl/3d-tiles"),
-    ]).then(([geoLayers, tiles]) => ({
-      Tile3DLayer: geoLayers.Tile3DLayer as BuildingsDeckModules["Tile3DLayer"],
-      Tiles3DLoader: tiles.Tiles3DLoader,
+    buildingsDeckPromise = import("./deck-buildings-loader").then((mod) => ({
+      Tile3DLayer: mod.Tile3DLayer as BuildingsDeckModules["Tile3DLayer"],
+      Tiles3DLoader: mod.Tiles3DLoader,
     }));
   }
   return buildingsDeckPromise;

@@ -32,7 +32,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     return NextResponse.json(data, {
       headers: {
-        "Cache-Control": `public, s-maxage=${STATION_OBSERVATION_CACHE_SECONDS}, stale-while-revalidate=300`,
+        "Cache-Control": `public, max-age=120, s-maxage=${STATION_OBSERVATION_CACHE_SECONDS}, stale-while-revalidate=300`,
       },
     });
   } catch (error) {

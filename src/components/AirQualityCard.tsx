@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { pollutantBand } from "@/lib/air/eaqi";
 import { formatMeasuredStationSubtitle } from "@/lib/air/subtitle";
 import type { AirMeasured, AirModel, AirResponse, EaqiLevel } from "@/lib/air/types";
+import { quantizeCoordForCache } from "@/lib/http/coord-cache-key";
 import {
   formatIntegerNl,
   formatOneDecimalNl,
@@ -47,8 +48,8 @@ export function AirQualityCard({
     const controller = new AbortController();
     setState({ kind: "loading" });
     const params = new URLSearchParams({
-      lat: latitude.toFixed(4),
-      lon: longitude.toFixed(4),
+      lat: quantizeCoordForCache(latitude),
+      lon: quantizeCoordForCache(longitude),
     });
     if (region === "eu") {
       params.set("region", "eu");

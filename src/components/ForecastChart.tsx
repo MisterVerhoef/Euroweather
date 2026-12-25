@@ -7,16 +7,22 @@ import {
   takeNextHours,
 } from "@/lib/weather/hourly";
 import type { WeatherConditions } from "@/lib/weather/types";
+import type { WindSectorCode } from "@/lib/weather/wind-rose";
+import { hourMatchesWindSector } from "@/lib/weather/wind-sector-filter";
 
 type ForecastChartProps = {
   hourly: WeatherConditions[];
+  selectedWindSector?: WindSectorCode | null;
 };
 
 const WIDTH = 720;
 const HEIGHT = 168;
 const PAD = { top: 28, right: 12, bottom: 40, left: 34 };
 
-export function ForecastChart({ hourly }: ForecastChartProps) {
+export function ForecastChart({
+  hourly,
+  selectedWindSector = null,
+}: ForecastChartProps) {
   const slice = useMemo(() => takeNextHours(hourly, Math.min(hourly.length, 84)), [hourly]);
 
   const chart = useMemo(() => {
@@ -55,6 +61,20 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
       return { x, y, w, h, p };
     });
 
+    const sectorBands = selectedWindSector
+      ? slice
+          .map((hour, i) =>
+            hourMatchesWindSector(hour, selectedWindSector)
+              ? {
+                  key: hour.time,
+                  x: PAD.left + i * barW,
+                  w: barW,
+                }
+              : null,
+          )
+          .filter((band): band is { key: string; x: number; w: number } => band !== null)
+      : [];
+
     let minIdx = 0;
     let maxIdx = 0;
     temps.forEach((t, i) => {
@@ -70,6 +90,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
       precips,
       tempPath,
       precipRects,
+      sectorBands,
       tempMin,
       tempMax,
       points,
@@ -80,7 +101,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
       barW,
       innerH,
     };
-  }, [slice]);
+  }, [slice, selectedWindSector]);
 
   if (slice.length === 0) {
     return null;
@@ -113,6 +134,18 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
           />
           Neerslag (mm)
         </span>
+        {selectedWindSector ? (
+          <span
+            className="inline-flex items-center gap-1.5 text-[var(--foreground)]"
+            data-testid="forecast-chart-wind-legend"
+          >
+            <span
+              className="forecast-chart-sector-swatch inline-block h-2.5 w-2.5 rounded-xs"
+              aria-hidden
+            />
+            Wind uit {selectedWindSector}
+          </span>
+        ) : null}
       </div>
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -120,6 +153,19 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
         role="img"
         aria-hidden
       >
+        {chart.sectorBands.map((band) => (
+          <rect
+            key={band.key}
+            x={band.x}
+            y={PAD.top}
+            width={band.w}
+            height={chart.innerH}
+            className="forecast-chart-sector-band"
+            data-testid="forecast-chart-sector-band"
+            data-wind-sector={selectedWindSector ?? ""}
+          />
+        ))}
+
         <text
           x={PAD.left - 6}
           y={chart.points[chart.minIdx]?.y ?? PAD.top}

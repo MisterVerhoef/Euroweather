@@ -47,6 +47,7 @@ type RainRadarLazyProps = {
   onTimeChange?: (time: string | null) => void;
   onSharedTimeExpired?: () => void;
   onSharedViewChange?: (time: string | null) => void;
+  onRadarChromeHeightChange?: (heightPx: number) => void;
 };
 
 export function RainRadarLazy({
@@ -68,6 +69,7 @@ export function RainRadarLazy({
   onTimeChange,
   onSharedTimeExpired,
   onSharedViewChange,
+  onRadarChromeHeightChange,
 }: RainRadarLazyProps) {
   return (
     <RainRadarSection
@@ -89,6 +91,7 @@ export function RainRadarLazy({
       onTimeChange={onTimeChange}
       onSharedTimeExpired={onSharedTimeExpired}
       onSharedViewChange={onSharedViewChange}
+      onRadarChromeHeightChange={onRadarChromeHeightChange}
     />
   );
 }

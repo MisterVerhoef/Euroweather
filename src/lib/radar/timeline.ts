@@ -7,10 +7,14 @@ import {
   radarFrameAgeMinutes,
 } from "./format";
 
+export type RadarPhase = "observation" | "forecast";
+
+export type RadarPhaseTransition = "to-forecast" | "to-observation" | null;
+
 export type RadarTimelineEntry = {
   /** Valid time of the frame (ISO8601 UTC, Z suffix). */
   time: string;
-  phase: "observation" | "forecast";
+  phase: RadarPhase;
   /** Forecast lead in minutes; null for observations. */
   leadMinutes: number | null;
   /** Forecast issue (reference) time; null for observations. */
@@ -165,6 +169,32 @@ export function timelineSplitPercent(nowIndex: number, total: number): number {
   }
   const clamped = Math.min(Math.max(nowIndex, 0), total - 1);
   return (clamped / (total - 1)) * 100;
+}
+
+/**
+ * Normalized slider progress (0..1) for the current frame index so the
+ * composited playhead thumb tracks the native range input pixel-for-pixel.
+ */
+export function timelineProgressFraction(index: number, total: number): number {
+  if (total <= 1) {
+    return 0;
+  }
+  const clamped = Math.min(Math.max(index, 0), total - 1);
+  return clamped / (total - 1);
+}
+
+/**
+ * Detects whether moving from `prevPhase` to `nextPhase` crosses the
+ * observation ↔ forecast boundary ("nu").
+ */
+export function detectPhaseTransition(
+  prevPhase: RadarPhase | null | undefined,
+  nextPhase: RadarPhase | null | undefined,
+): RadarPhaseTransition {
+  if (!prevPhase || !nextPhase || prevPhase === nextPhase) {
+    return null;
+  }
+  return nextPhase === "forecast" ? "to-forecast" : "to-observation";
 }
 
 /**

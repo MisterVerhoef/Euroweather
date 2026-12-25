@@ -24,6 +24,14 @@ describe("European country highlight lookup and mask geometry", () => {
     expect(findEuropeanCountryAt(51.5074, -0.1278)?.code).toBe("GB");
   });
 
+  it("matches Malta, Crete, and the Canary Islands to their countries", () => {
+    expect(findEuropeanCountryAt(35.8989, 14.5146)?.code).toBe("MT");
+    expect(findEuropeanCountryAt(35.3387, 25.1442)?.code).toBe("GR");
+    expect(findEuropeanCountryAt(28.4636, -16.2518)?.code).toBe("ES");
+    expect(findEuropeanCountryAt(28.1235, -15.4363)?.code).toBe("ES");
+    expect(findEuropeanCountryAt(28.963, -13.5477)?.code).toBe("ES");
+  });
+
   it("builds a valid inverse mask with counter-clockwise exterior and clockwise country holes", () => {
     const france = findEuropeanCountryAt(48.8566, 2.3522)!;
     const mask = buildCountryInverseMaskGeoJson(france);

@@ -10,9 +10,14 @@ vi.mock("@/lib/ensemble/open-meteo", () => ({
   getEnsembleSpreadSafe: vi.fn(),
 }));
 
+vi.mock("@/lib/weather/uv", () => ({
+  getUvIndexSafe: vi.fn(),
+}));
+
 import { getEnsembleSpreadSafe } from "@/lib/ensemble/open-meteo";
 import { WeatherUpstreamError } from "@/lib/weather/errors";
 import { getWeatherForecast } from "@/lib/weather/open-meteo";
+import { getUvIndexSafe } from "@/lib/weather/uv";
 
 import { GET } from "./route";
 
@@ -60,11 +65,21 @@ const mockEnsembleOk = {
   },
 };
 
+const mockUvOk = {
+  current: 3.4,
+  clearSky: 4.8,
+  maxToday: 5.2,
+  maxTime: "13:00",
+  time: "2026-05-19T11:00",
+};
+
 describe("GET /api/weather", () => {
   beforeEach(() => {
     vi.mocked(getWeatherForecast).mockReset();
     vi.mocked(getEnsembleSpreadSafe).mockReset();
+    vi.mocked(getUvIndexSafe).mockReset();
     vi.mocked(getEnsembleSpreadSafe).mockResolvedValue(mockEnsembleOk);
+    vi.mocked(getUvIndexSafe).mockResolvedValue(null);
   });
 
   it("returns 400 for invalid query parameters", async () => {
@@ -99,6 +114,22 @@ describe("GET /api/weather", () => {
     await expect(response.json()).resolves.toEqual({
       ...mockForecast,
       ensemble: mockEnsembleOk,
+    });
+  });
+
+  it("includes uvIndex in forecast JSON when available", async () => {
+    vi.mocked(getWeatherForecast).mockResolvedValue(mockForecast);
+    vi.mocked(getUvIndexSafe).mockResolvedValue(mockUvOk);
+
+    const response = await GET(
+      new Request("http://localhost/api/weather?lat=52.37&lon=4.89"),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      ...mockForecast,
+      ensemble: mockEnsembleOk,
+      uvIndex: mockUvOk,
     });
   });
 

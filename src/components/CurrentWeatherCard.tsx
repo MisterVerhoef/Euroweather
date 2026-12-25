@@ -86,12 +86,12 @@ export function CurrentWeatherCard({
 
       <ul className="mt-5 grid grid-cols-3 divide-x divide-[var(--border)] border-y border-[var(--border)] py-3">
         <MetricItem
-          icon={<IconPrecipitation className="h-4 w-4 text-[var(--accent)]" />}
+          icon={<IconPrecipitation className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent)]" />}
           label="Neerslag"
           value={precip}
         />
         <MetricItem
-          icon={<IconWind className="h-4 w-4 text-[var(--accent)]" />}
+          icon={<IconWind className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent)]" />}
           label="Wind"
           value={
             <span className="inline-flex items-center gap-1.5">
@@ -106,7 +106,7 @@ export function CurrentWeatherCard({
           }
         />
         <MetricItem
-          icon={<IconCloud className="h-4 w-4 text-[var(--accent)]" />}
+          icon={<IconCloud className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent)]" />}
           label="Bewolking"
           value={formatPercentNl(current.cloudCover)}
         />
@@ -138,8 +138,8 @@ function MetricItem({
   value: ReactNode;
 }) {
   return (
-    <li className="flex min-w-0 flex-col gap-1 px-2.5 first:pl-0 last:pr-0">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--muted)]">
+    <li className="flex min-w-0 flex-col gap-1 px-2 first:pl-0 last:pr-0 sm:px-2.5">
+      <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.03em] text-[var(--muted)] sm:gap-1.5 sm:text-[11px] sm:tracking-[0.06em]">
         <span className="shrink-0">{icon}</span>
         <span className="truncate">{label}</span>
       </div>

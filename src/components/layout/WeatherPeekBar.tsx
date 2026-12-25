@@ -1,54 +1,155 @@
+import { useMemo } from "react";
+
+import {
+  formatIntegerNl,
+  formatMmNl,
+  formatWindForceShortNl,
+  isWindstil,
+  windDirectionToCompass,
+} from "@/lib/weather/format";
+import { buildOutdoorAdvice, type AdviceTone } from "@/lib/weather/outdoor-advice";
 import { describeWeather } from "@/lib/weather/weather-code";
-import { formatIntegerNl } from "@/lib/weather/format";
 import { warningColorLabelNl } from "@/lib/warnings/format";
 import type { WarningColor } from "@/lib/warnings/types";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 
+import { IconChevronRight } from "../icons/ChromeIcons";
 import { WeatherConditionIcon } from "../icons/WeatherIcons";
 
 type WeatherPeekBarProps = {
   placeName: string;
   forecast: WeatherForecastResponse;
   warningColor?: WarningColor | null;
+  onExpand?: () => void;
 };
 
-export function WeatherPeekBar({ placeName, forecast, warningColor }: WeatherPeekBarProps) {
-  const weather = describeWeather(forecast.current.weatherCode);
-  const temp = formatIntegerNl(forecast.current.temperature2m);
+const TONE_DOT_CLASS: Record<AdviceTone, string> = {
+  positive: "bg-[var(--advice-positive)]",
+  neutral: "bg-[var(--muted)]",
+  caution: "bg-[var(--advice-caution)]",
+  warning: "bg-[var(--advice-warning)]",
+};
+
+export function WeatherPeekBar({
+  placeName,
+  forecast,
+  warningColor,
+  onExpand,
+}: WeatherPeekBarProps) {
+  const { current } = forecast;
+  const weather = describeWeather(current.weatherCode);
+  const temp = formatIntegerNl(current.temperature2m);
+  const precip = formatMmNl(current.precipitation);
+  const calm = isWindstil(current.windSpeed10m);
+  const windLabel = calm
+    ? "Windstil"
+    : `${formatWindForceShortNl(current.windSpeed10m)} ${windDirectionToCompass(current.windDirection10m)}`;
+
+  const advice = useMemo(() => buildOutdoorAdvice(forecast, "3h"), [forecast]);
+  const primaryTone: AdviceTone = advice?.signals[0]?.tone ?? "neutral";
+
+  const content = (
+    <div className="flex w-full flex-col gap-2 px-4 pb-3 pt-1">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <p
+            className="shrink-0 text-[2rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-[var(--foreground)]"
+            data-testid="weather-peek-temp"
+          >
+            {temp}
+            <span className="ml-0.5 text-lg font-medium text-[var(--muted)]">°</span>
+          </p>
+          <div className="min-w-0">
+            <p
+              className="flex items-center gap-1.5 text-sm font-semibold leading-tight text-[var(--foreground)]"
+              data-testid="weather-peek-description"
+            >
+              <WeatherConditionIcon
+                kind={weather.icon}
+                isDay={current.isDay ?? true}
+                className="h-4 w-4 shrink-0 text-[var(--accent)]"
+              />
+              <span className="truncate">{weather.label}</span>
+            </p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-[var(--muted)]">
+              <span className="truncate">{placeName}</span>
+              {warningColor ? (
+                <span
+                  className={`weather-warning-badge weather-warning-badge--${warningColor} shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold`}
+                  data-testid="weather-peek-warning"
+                >
+                  {warningColorLabelNl(warningColor)}
+                </span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+
+        <div
+          className="flex shrink-0 items-center gap-3 text-right"
+          data-testid="weather-peek-metrics"
+        >
+          <div>
+            <p className="text-[10px] font-medium text-[var(--muted)]">Neerslag</p>
+            <p className="font-mono text-xs font-semibold tabular-nums text-[var(--foreground)]">
+              {precip}
+            </p>
+          </div>
+          <div className="h-6 w-px bg-[var(--border)]" aria-hidden="true" />
+          <div>
+            <p className="text-[10px] font-medium text-[var(--muted)]">Wind</p>
+            <p className="font-mono text-xs font-semibold tabular-nums text-[var(--foreground)]">
+              {windLabel}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2.5 border-t border-[var(--border)] pt-2">
+        <p
+          className="flex min-w-0 flex-1 items-center gap-2 text-xs text-[var(--foreground)]"
+          data-testid="weather-peek-advice"
+        >
+          {advice ? (
+            <>
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT_CLASS[primaryTone]}`}
+                aria-hidden="true"
+              />
+              <span className="truncate font-medium">{advice.headlineNl}</span>
+            </>
+          ) : (
+            <span className="truncate text-[var(--muted)]">
+              Tik voor uurverwachting, UV en windroos
+            </span>
+          )}
+        </p>
+
+        <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[var(--accent)]">
+          <span>Details</span>
+          <IconChevronRight className="h-3.5 w-3.5" />
+        </span>
+      </div>
+    </div>
+  );
+
+  if (onExpand) {
+    return (
+      <button
+        type="button"
+        onClick={onExpand}
+        className="focus-ring block w-full text-left transition-colors active:bg-[var(--background)]/60"
+        aria-label={`Weerdetails voor ${placeName} openen`}
+        data-testid="weather-peek-bar"
+      >
+        {content}
+      </button>
+    );
+  }
 
   return (
-    <div
-      className="flex min-h-[5.5rem] w-full items-center gap-3 px-4 py-3"
-      data-testid="weather-peek-bar"
-    >
-      <p className="text-3xl font-bold tabular-nums tracking-tight">
-        {temp}
-        <span className="text-xl font-semibold text-[var(--muted)]">°C</span>
-      </p>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 truncate text-sm font-semibold text-[var(--foreground)]">
-          <span className="truncate">{placeName}</span>
-          {warningColor ? (
-            <span
-              className={`weather-warning-badge weather-warning-badge--${warningColor} shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold`}
-              data-testid="weather-peek-warning"
-            >
-              {warningColorLabelNl(warningColor)}
-            </span>
-          ) : null}
-        </p>
-        <p
-          className="flex items-center gap-1.5 truncate text-sm text-[var(--muted)]"
-          data-testid="weather-peek-description"
-        >
-          <WeatherConditionIcon
-            kind={weather.icon}
-            isDay={forecast.current.isDay ?? true}
-            className="shrink-0 text-[var(--accent)]"
-          />
-          <span>{weather.label}</span>
-        </p>
-      </div>
+    <div className="w-full" data-testid="weather-peek-bar">
+      {content}
     </div>
   );
 }

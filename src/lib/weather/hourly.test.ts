@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   daySeparatorLabel,
+  filterForecastThreeHourSlots,
   formatHourlyClock,
   groupHourlyByDay,
   hourLocalDateKey,
+  hourlyFromPreviousHour,
   takeNextHours,
   filterThreeHourSlots,
   isThreeHourSlot,
@@ -101,5 +103,40 @@ describe("groupHourlyByDay", () => {
     expect(groups[1]?.hours).toHaveLength(2);
 
     vi.useRealTimers();
+  });
+});
+
+describe("hourlyFromPreviousHour", () => {
+  const fullDay = Array.from({ length: 24 }, (_, i) =>
+    hour(`2026-12-24T${String(i).padStart(2, "0")}:00`),
+  );
+
+  it("begins one hour back from the floored current hour", () => {
+    const trimmed = hourlyFromPreviousHour(fullDay, "2026-12-24T12:25", 1);
+    expect(trimmed[0]?.time).toBe("2026-12-24T11:00");
+    expect(trimmed).toHaveLength(13);
+  });
+
+  it("clamps to 00:00 of the current day right after midnight", () => {
+    const trimmed = hourlyFromPreviousHour(fullDay, "2026-12-24T00:15", 1);
+    expect(trimmed[0]?.time).toBe("2026-12-24T00:00");
+    expect(trimmed).toHaveLength(24);
+  });
+});
+
+describe("filterForecastThreeHourSlots", () => {
+  it("always keeps the first hour (one hour back) followed by regular 3-hour boundaries", () => {
+    const slice = [
+      hour("2026-12-24T11:00"),
+      hour("2026-12-24T12:00"),
+      hour("2026-12-24T13:00"),
+      hour("2026-12-24T14:00"),
+      hour("2026-12-24T15:00"),
+    ];
+    expect(filterForecastThreeHourSlots(slice).map((h) => h.time)).toEqual([
+      "2026-12-24T11:00",
+      "2026-12-24T12:00",
+      "2026-12-24T15:00",
+    ]);
   });
 });

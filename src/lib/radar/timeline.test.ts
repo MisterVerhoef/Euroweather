@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildForecastTimes } from "./forecast";
 import {
   buildRadarTimeline,
+  detectPhaseTransition,
   findSharedTimeIndex,
   formatTimelineAriaValuetext,
   formatTimelineLabel,
@@ -10,6 +11,7 @@ import {
   formatTimelineLabelCompactShort,
   nowIndexOf,
   parseForecastTimesPayload,
+  timelineProgressFraction,
   timelineSplitPercent,
   type RadarTimelineEntry,
 } from "./timeline";
@@ -290,5 +292,34 @@ describe("findSharedTimeIndex", () => {
 
   it("geeft -1 voor een onleesbare tijd", () => {
     expect(findSharedTimeIndex(timeline, "morgen")).toBe(-1);
+  });
+});
+
+describe("timelineProgressFraction", () => {
+  it("normaliseert index naar 0..1", () => {
+    expect(timelineProgressFraction(0, 5)).toBe(0);
+    expect(timelineProgressFraction(2, 5)).toBe(0.5);
+    expect(timelineProgressFraction(4, 5)).toBe(1);
+  });
+
+  it("clampt buiten bereik en retourneert 0 bij <= 1 entry", () => {
+    expect(timelineProgressFraction(-2, 5)).toBe(0);
+    expect(timelineProgressFraction(99, 5)).toBe(1);
+    expect(timelineProgressFraction(0, 0)).toBe(0);
+    expect(timelineProgressFraction(0, 1)).toBe(0);
+  });
+});
+
+describe("detectPhaseTransition", () => {
+  it("detecteert overgang naar verwachting en terug naar waarneming", () => {
+    expect(detectPhaseTransition("observation", "forecast")).toBe("to-forecast");
+    expect(detectPhaseTransition("forecast", "observation")).toBe("to-observation");
+  });
+
+  it("retourneert null zonder fasewissel of bij ontbrekende fase", () => {
+    expect(detectPhaseTransition("observation", "observation")).toBeNull();
+    expect(detectPhaseTransition("forecast", "forecast")).toBeNull();
+    expect(detectPhaseTransition(null, "observation")).toBeNull();
+    expect(detectPhaseTransition("forecast", undefined)).toBeNull();
   });
 });

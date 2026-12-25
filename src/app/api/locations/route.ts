@@ -13,9 +13,10 @@ import { parseRegionParam } from "@/lib/region/constants";
 
 export const dynamic = "force-dynamic";
 
-const SUGGEST_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=60";
+const SUGGEST_CACHE_CONTROL =
+  "public, max-age=300, s-maxage=300, stale-while-revalidate=60";
 const LOOKUP_CACHE_CONTROL =
-  "public, s-maxage=86400, stale-while-revalidate=3600";
+  "public, max-age=3600, s-maxage=86400, stale-while-revalidate=3600";
 
 function jsonError(
   code: LocationErrorBody["error"]["code"],

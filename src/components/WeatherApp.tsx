@@ -12,6 +12,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 
+import { quantizeCoordForCache } from "@/lib/http/coord-cache-key";
 import { mapFitPaddingForLayout } from "@/lib/radar/map-fit-padding";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { usePersistentFlag, usePersistentString } from "@/lib/use-persistent-flag";
@@ -51,7 +52,7 @@ import { highestWarningColor } from "./WeatherWarningCard";
 import type { WarningView, WarningsResponse, WarningsStatus } from "@/lib/warnings/types";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
-import { IconChevronUp, IconClose, IconSearch } from "./icons/ChromeIcons";
+import { IconClose } from "./icons/ChromeIcons";
 import { GeolocationAlert } from "./GeolocationAlert";
 import { Toast } from "./Toast";
 import { GeolocationButton } from "./GeolocationButton";
@@ -62,6 +63,7 @@ import {
 } from "./PlaceActions";
 import { useFavorites } from "@/lib/location/use-favorites";
 import type { FavoritePlace } from "@/lib/location/favorites";
+import { MobileTopBar } from "./layout/MobileTopBar";
 import {
   WeatherBottomSheet,
   type BottomSheetSnap,
@@ -149,11 +151,12 @@ export function WeatherApp() {
   const [sheetSnap, setSheetSnap] = useState<BottomSheetSnap>("peek");
   const [layoutEpoch, setLayoutEpoch] = useState(0);
   const [chromeBottomPx, setChromeBottomPx] = useState(DEFAULT_CHROME_BOTTOM_PX);
+  const [radarChromePx, setRadarChromePx] = useState(96);
 
   const forecastRef = useRef<WeatherForecastResponse | null>(null);
   const locationSearchRef = useRef<HTMLInputElement>(null);
   const searchStackRef = useRef<HTMLDivElement>(null);
-  const [headerBottomPx, setHeaderBottomPx] = useState(88);
+  const [headerBottomPx, setHeaderBottomPx] = useState(68);
 
   const layoutReady = useSyncExternalStore(
     () => () => {},
@@ -233,8 +236,10 @@ export function WeatherApp() {
       panelOpen,
       chromeBottomPx,
       viewportWidth: window.innerWidth,
+      radarChromePx,
+      headerBottomPx,
     });
-  }, [isDesktopLayout, panelOpen, chromeBottomPx]);
+  }, [isDesktopLayout, panelOpen, chromeBottomPx, radarChromePx, headerBottomPx]);
 
   useEffect(() => {
     if (!layoutReady) {
@@ -354,8 +359,8 @@ export function WeatherApp() {
 
     try {
       const params = new URLSearchParams({
-        lat: String(loc.latitude),
-        lon: String(loc.longitude),
+        lat: quantizeCoordForCache(loc.latitude),
+        lon: quantizeCoordForCache(loc.longitude),
       });
       if (regionRef.current === "eu" || !isInModelDomain(loc.latitude, loc.longitude)) {
         params.set("region", "eu");
@@ -407,8 +412,8 @@ export function WeatherApp() {
 
     try {
       const params = new URLSearchParams({
-        lat: String(loc.latitude),
-        lon: String(loc.longitude),
+        lat: quantizeCoordForCache(loc.latitude),
+        lon: quantizeCoordForCache(loc.longitude),
       });
       const response = await fetch(`/api/station?${params}`);
       const body = (await response.json()) as
@@ -453,6 +458,7 @@ export function WeatherApp() {
   useEffect(() => {
     void fetchWarnings();
     const id = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
       void fetchWarnings();
     }, 15 * 60 * 1000);
     return () => window.clearInterval(id);
@@ -487,7 +493,10 @@ export function WeatherApp() {
       }
     };
     void loadEuCities();
-    const id = window.setInterval(() => void loadEuCities(), 10 * 60 * 1000);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      void loadEuCities();
+    }, 10 * 60 * 1000);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -808,91 +817,30 @@ export function WeatherApp() {
                 </div>
                 <GeolocationAlert message={geoError} />
               </>
-            ) : topPanelCollapsed && location ? (
-              <>
-                <div className="map-first-compact-bar" data-testid="top-panel-compact">
-                  {regionSwitcher}
-                  <p className="map-first-compact-bar__place" data-testid="top-panel-place">
-                    {location.name}
-                  </p>
-                  <FavoriteToggleButton
-                    location={location}
-                    favorites={favorites}
-                    onToggle={handleToggleFavorite}
-                    variant="icon"
-                  />
-                  <ShareLinkButton
-                    disabled={!location}
-                    onShare={() => void handleShare()}
-                    variant="icon"
-                  />
-                  <button
-                    type="button"
-                    className="map-first-chrome-icon-button focus-ring"
-                    aria-label="Zoek een andere plaats"
-                    data-testid="top-panel-search"
-                    onClick={() => expandTopPanel(true)}
-                  >
-                    <IconSearch />
-                  </button>
-                  <button
-                    type="button"
-                    className="map-first-chrome-icon-button map-first-chrome-icon-button--expand focus-ring"
-                    aria-label="Zoekpaneel uitklappen"
-                    aria-expanded={false}
-                    aria-controls="map-search-overlay"
-                    data-testid="top-panel-toggle"
-                    onClick={() => expandTopPanel(false)}
-                  >
-                    <IconChevronUp />
-                  </button>
-                </div>
-                <GeolocationAlert message={geoError} />
-              </>
             ) : (
               <>
-                <div className="map-first-mobile-region-row">
-                  <span className="text-xs font-semibold tracking-tight text-[var(--muted)]">
-                    {region === "eu" ? "EuroWeer" : "KNMI Weer"}
-                  </span>
-                  {regionSwitcher}
-                </div>
-                <div className="map-first-search-row">
-                  <LocationSearch
-                    onSelect={handleSelect}
-                    disabled={loading}
-                    selectedPlaceName={location?.name ?? null}
-                    inputRef={locationSearchRef}
-                    favorites={favorites}
-                    onSelectFavorite={handleSelectFavorite}
-                    onRemoveFavorite={removeFavorite}
-                    onUndoRemoveFavorite={touchFavorite}
-                    region={region}
-                  />
-                  <GeolocationButton
-                    disabled={loading}
-                    onError={setGeoError}
-                    onResult={handleGeoResult}
-                    variant="icon"
-                    region={region}
-                  />
-                  {location ? (
-                    <button
-                      type="button"
-                      className="map-first-chrome-icon-button focus-ring"
-                      aria-label="Zoekpaneel inklappen"
-                      aria-expanded
-                      aria-controls="map-search-overlay"
-                      data-testid="top-panel-toggle"
-                      onClick={() => {
-                        setTopPanelCollapsedPref(true);
-                        window.requestAnimationFrame(() => bumpLayout());
-                      }}
-                    >
-                      <IconChevronUp />
-                    </button>
-                  ) : null}
-                </div>
+                <MobileTopBar
+                  location={location}
+                  region={region}
+                  loading={loading}
+                  searching={!topPanelCollapsed}
+                  favorites={favorites}
+                  inputRef={locationSearchRef}
+                  onOpenSearch={() => expandTopPanel(true)}
+                  onCloseSearch={() => {
+                    setTopPanelCollapsedPref(true);
+                    window.requestAnimationFrame(() => bumpLayout());
+                  }}
+                  onSelectLocation={handleSelect}
+                  onSelectFavorite={handleSelectFavorite}
+                  onRemoveFavorite={removeFavorite}
+                  onUndoRemoveFavorite={touchFavorite}
+                  onRegionChange={handleRegionChange}
+                  onToggleFavorite={handleToggleFavorite}
+                  onShare={() => void handleShare()}
+                  onGeoResult={handleGeoResult}
+                  onGeoError={setGeoError}
+                />
                 <GeolocationAlert message={geoError} />
               </>
             )}
@@ -945,6 +893,7 @@ export function WeatherApp() {
           region={region}
           euCities={euCities}
           onEuCitySelect={handleSelectEuCity}
+          onRadarChromeHeightChange={setRadarChromePx}
         />
       </div>
 
@@ -974,12 +923,17 @@ export function WeatherApp() {
           }}
           onLayoutSettled={bumpLayout}
           onVisibleHeightChange={setChromeBottomPx}
+          placeName={location?.name ?? null}
           peek={
             location && forecast ? (
               <WeatherPeekBar
                 placeName={location.name}
                 forecast={forecast}
                 warningColor={highestWarningColor(warnings)}
+                onExpand={() => {
+                  setSheetSnap("expanded");
+                  window.requestAnimationFrame(() => bumpLayout());
+                }}
               />
             ) : (
               <p
@@ -991,7 +945,10 @@ export function WeatherApp() {
             )
           }
         >
-          <WeatherDetailsContent {...weatherDetailsProps} />
+          <WeatherDetailsContent
+            {...weatherDetailsProps}
+            forecastLayout="panel"
+          />
         </WeatherBottomSheet>
       ) : null}
 

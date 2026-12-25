@@ -74,14 +74,13 @@ import type { EuCityWeather } from "@/lib/region/eu-cities";
 import { withModelConditions } from "@/lib/station/station-conditions";
 
 import { AppAlert } from "../AppAlert";
-import { IconChevronUp } from "../icons/ChromeIcons";
+import { IconLayers } from "../icons/ChromeIcons";
 import { StationDataNotice } from "../StationDataNotice";
 import { AtmosphereToggle, type AtmosphereLayerStatus } from "./AtmosphereToggle";
 import { CloudsToggle, type CloudsLayerStatus } from "./CloudsToggle";
 import { ModelLayerToggle, type ModelLayerStatus } from "./ModelLayerToggle";
 import { RainRadarControls } from "./RainRadarControls";
 import { RainRadarLegend } from "./RainRadarLegend";
-import { RainRadarMiniBar } from "./RainRadarMiniBar";
 import { SharedTimeChip } from "./SharedTimeChip";
 
 const RainRadarMap = dynamic(
@@ -118,6 +117,8 @@ type RainRadarSectionProps = {
   euCities?: EuCityWeather[];
   /** Called when a European city chip is clicked on the map. */
   onEuCitySelect?: (city: EuCityWeather) => void;
+  /** Reports rendered height of the mobile radar overlay so map framing keeps pins clear. */
+  onRadarChromeHeightChange?: (heightPx: number) => void;
 };
 
 type RadarLoadState =
@@ -162,7 +163,7 @@ const isValidCloudBand = (value: string) => Boolean(cloudBandById(value));
 const isValidModelLayerFlag = (value: string) => value === "on" || value === "off";
 
 /** Check for newer radar times at most this often. */
-const TIMES_REFRESH_INTERVAL_MS = 60_000;
+const TIMES_REFRESH_INTERVAL_MS = 120_000;
 const FRAME_RECOVERY_THROTTLE_MS = 30_000;
 
 /** Old blob: URLs are revoked only after this delay (MapLibre may still load them). */
@@ -204,7 +205,9 @@ export function RainRadarSection({
   region = "nl",
   euCities,
   onEuCitySelect,
+  onRadarChromeHeightChange,
 }: RainRadarSectionProps) {
+  const radarChromeRef = useRef<HTMLDivElement>(null);
   const [euRadar, setEuRadar] = useState<EuRadarTimesResponse | null>(null);
   const [pendingSharedTime, setPendingSharedTime] = useState<string | null>(initialTime);
   const [playbackSession, dispatchPlayback] = useReducer(
@@ -224,6 +227,7 @@ export function RainRadarSection({
     useState<RadarErrorCode | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [precipState, setPrecipState] = useState<PrecipitationWindowState>("unknown");
+  const [frameHasPrecipitation, setFrameHasPrecipitation] = useState(false);
   const [forecastState, setForecastState] = useState<ForecastLoadState>({
     status: "idle",
   });
@@ -301,6 +305,8 @@ export function RainRadarSection({
   const frameRecoveryAtMsRef = useRef(0);
   const fetchTimesRef = useRef<() => Promise<void>>(async () => {});
   const frameCacheRef = useRef(new Map<string, Blob>());
+  /** Cached per-frame precipitation detection so replay loops never re-decode PNGs. */
+  const framePrecipCacheRef = useRef(new Map<string, boolean>());
   /** One stable blob: URL per frame URL, so re-showing a frame never churns URLs. */
   const frameObjectUrlsRef = useRef(new Map<string, string>());
   const frameInFlightRef = useRef(new Map<string, Promise<EnsureFrameResult>>());
@@ -671,6 +677,9 @@ export function RainRadarSection({
       return;
     }
     const refreshIfStale = () => {
+      if (document.visibilityState === "hidden") {
+        return;
+      }
       const ageMs = Date.now() - new Date(latestRadarTime).getTime();
       if (ageMs > 4 * 60 * 1000) {
         void fetchTimes();
@@ -725,20 +734,25 @@ export function RainRadarSection({
 
         const blob = result.blob;
 
+        let hasPrecip = framePrecipCacheRef.current.get(url);
+        if (hasPrecip === undefined) {
+          hasPrecip = await radarBlobHasPrecipitation(blob);
+          framePrecipCacheRef.current.set(url, hasPrecip);
+        }
+
+        if (cancelled) {
+          return;
+        }
+
+        setFrameHasPrecipitation(hasPrecip);
+
         // Precipitation window stays based on the latest observation frame only.
         if (
           phase === "observation" &&
           indexRef.current === nowIndex &&
           precipState === "unknown"
         ) {
-          const hasPrecip = await radarBlobHasPrecipitation(blob);
-          if (!cancelled) {
-            setPrecipState(hasPrecip ? "has_precip" : "empty");
-          }
-        }
-
-        if (cancelled) {
-          return;
+          setPrecipState(hasPrecip ? "has_precip" : "empty");
         }
 
         let objectUrl = frameObjectUrlsRef.current.get(url);
@@ -1026,7 +1040,10 @@ export function RainRadarSection({
       }
     };
     void loadEuRadar();
-    const id = window.setInterval(() => void loadEuRadar(), 5 * 60 * 1000);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      void loadEuRadar();
+    }, 5 * 60 * 1000);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -1059,6 +1076,11 @@ export function RainRadarSection({
       ? "Radar loopt achter"
       : null;
 
+  const activeMapPrecipitation =
+    region === "eu"
+      ? euRadarFrames.length > 0 && activeEuRadarIndex >= 0
+      : frameHasPrecipitation;
+
   const controlsProps = {
     timeline,
     nowIndex,
@@ -1084,10 +1106,44 @@ export function RainRadarSection({
     lagNotice: frameLagNotice,
     loadedIndices,
     initialIndex,
+    precipitationActive: activeMapPrecipitation,
   } as const;
 
   const radarBarCollapsible = Boolean(mapFirst) && !isDesktopLayout;
-  const radarBarCollapsed = radarBarCollapsible && radarBarCollapsedPref;
+  const mobileLayersOpen = radarBarCollapsible && !radarBarCollapsedPref;
+  const activeExtraLayersCount =
+    region === "nl"
+      ? (modelLayerOn ? 1 : 0) + (atmosphereOn ? 1 : 0) + (cloudsOn ? 1 : 0)
+      : 0;
+
+  useEffect(() => {
+    if (!onRadarChromeHeightChange) {
+      return;
+    }
+    if (isDesktopLayout || hideMapChrome) {
+      onRadarChromeHeightChange(0);
+      return;
+    }
+    const el = radarChromeRef.current;
+    if (!el) {
+      return;
+    }
+    const report = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      onRadarChromeHeightChange(h);
+    };
+    report();
+    const ro = new ResizeObserver(() => report());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [
+    onRadarChromeHeightChange,
+    isDesktopLayout,
+    hideMapChrome,
+    mobileLayersOpen,
+    loadState.status,
+    times.length,
+  ]);
 
   // Chip only for a shared link, not when the user simply scrubs the slider.
   const sharedMomentActive =
@@ -1121,14 +1177,17 @@ export function RainRadarSection({
   const radarBarToggle = radarBarCollapsible ? (
     <button
       type="button"
-      className="map-first-chrome-icon-button map-first-chrome-icon-button--bottom focus-ring ml-auto"
-      onClick={() => setRadarBarCollapsedPref(true)}
-      aria-label="Radarbalk inklappen"
-      aria-expanded
-      aria-controls="rain-radar-chrome"
+      className={`mobile-radar-layers-btn focus-ring ml-auto ${
+        mobileLayersOpen ? "mobile-radar-layers-btn--open" : ""
+      }`}
+      onClick={() => setRadarBarCollapsedPref((collapsed) => !collapsed)}
+      aria-label={mobileLayersOpen ? "Kaartlagen en legenda sluiten" : "Kaartlagen en legenda openen"}
+      aria-expanded={mobileLayersOpen}
+      aria-controls="rain-radar-mobile-layers"
       data-testid="rain-radar-bar-toggle"
     >
-      <IconChevronUp />
+      <IconLayers className="h-4 w-4 shrink-0" />
+      <span>{mobileLayersOpen ? "Sluit" : activeExtraLayersCount > 0 ? `Lagen (${activeExtraLayersCount})` : "Lagen"}</span>
     </button>
   ) : null;
 
@@ -1263,33 +1322,50 @@ export function RainRadarSection({
             before the map markers in the tab order; z-index keeps it on top. */}
         <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
           {loadState.status === "ready" && times.length > 0 && !hideMapChrome ? (
-            radarBarCollapsed ? (
+            radarBarCollapsible ? (
               <div
+                ref={radarChromeRef}
                 id="rain-radar-chrome"
-                className={`rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first rain-radar-chrome-overlay--mini ${sharedChromeClass}`}
+                className={`rain-radar-chrome-overlay rain-radar-chrome-overlay--mobile-slim ${
+                  mobileLayersOpen ? "rain-radar-chrome-overlay--layers-open" : ""
+                } ${sharedChromeClass}`}
                 data-testid="rain-radar-chrome"
-                data-collapsed="true"
+                data-collapsed={mobileLayersOpen ? "false" : "true"}
+                data-phase={currentEntry?.phase}
               >
+                <span className="radar-chrome-phase-line" aria-hidden="true" />
+                {mobileLayersOpen ? (
+                  <div
+                    id="rain-radar-mobile-layers"
+                    className="mobile-radar-layers-panel"
+                    data-testid="mobile-radar-layers-panel"
+                  >
+                    {region === "nl" ? (
+                      <div className="mobile-radar-layers-toggles">
+                        {modelToggle}
+                        {atmosphereToggle}
+                        {cloudsToggle}
+                      </div>
+                    ) : null}
+                    <RainRadarLegend
+                      mapFirst
+                      atmosphereOn={region === "nl" && atmosphereOn}
+                      cloudsOn={region === "nl" && cloudsOn}
+                    />
+                  </div>
+                ) : null}
                 {sharedChip}
-                <RainRadarMiniBar
-                  entry={timeline[index] ?? null}
-                  playing={playing}
-                  playDisabled={
-                    controlsProps.playDisabled || controlsProps.disabled || timeline.length < 2
-                  }
-                  lagNotice={frameLagNotice}
-                  onTogglePlay={handleTogglePlay}
-                  onExpand={() => setRadarBarCollapsedPref(false)}
-                  controlsId="rain-radar-chrome"
-                />
+                {controls}
               </div>
             ) : (
               <div
+                ref={radarChromeRef}
                 id="rain-radar-chrome"
                 className={`rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first ${sharedChromeClass}`}
                 data-testid="rain-radar-chrome"
-                data-collapsed={radarBarCollapsible ? "false" : undefined}
+                data-phase={currentEntry?.phase}
               >
+                <span className="radar-chrome-phase-line" aria-hidden="true" />
                 {sharedChip}
                 {region === "nl" ? modelToggle : null}
                 {region === "nl" ? atmosphereToggle : null}

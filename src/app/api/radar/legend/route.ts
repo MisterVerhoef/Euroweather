@@ -14,7 +14,7 @@ export async function GET(): Promise<NextResponse> {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": `public, max-age=${RADAR_LEGEND_CACHE_SECONDS}, stale-while-revalidate=600`,
+        "Cache-Control": `public, max-age=${RADAR_LEGEND_CACHE_SECONDS}, s-maxage=${RADAR_LEGEND_CACHE_SECONDS}, stale-while-revalidate=600`,
         "X-Radar-Legend-Source": "knmi-wms",
       },
     });
@@ -24,7 +24,7 @@ export async function GET(): Promise<NextResponse> {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": `public, max-age=${RADAR_LEGEND_CACHE_SECONDS}, stale-while-revalidate=600`,
+        "Cache-Control": `public, max-age=${RADAR_LEGEND_CACHE_SECONDS}, s-maxage=${RADAR_LEGEND_CACHE_SECONDS}, stale-while-revalidate=600`,
         "X-Radar-Legend-Source": "synthetic",
       },
     });

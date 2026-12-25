@@ -23,6 +23,19 @@ describe("mapFitPaddingForLayout", () => {
     });
     expect(padding.bottom).toBeGreaterThan(180);
   });
+
+  it("neemt gemeten radarChromePx en headerBottomPx mee op mobiel", () => {
+    const padding = mapFitPaddingForLayout({
+      isDesktop: false,
+      panelOpen: false,
+      chromeBottomPx: 120,
+      viewportWidth: 390,
+      radarChromePx: 108,
+      headerBottomPx: 72,
+    });
+    expect(padding.top).toBe(80);
+    expect(padding.bottom).toBe(120 + 108 + 20);
+  });
 });
 describe("clampFitPaddingToCanvas", () => {
   const pad = { top: 200, right: 16, bottom: 240, left: 16 };

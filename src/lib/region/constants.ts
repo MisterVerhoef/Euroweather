@@ -2,32 +2,32 @@ export type RegionScope = "nl" | "eu";
 
 export const REGION_STORAGE_KEY = "knmi-weer:region";
 
-/** Pan-European validation domain for Open-Meteo forecasts, ensemble and CAMS. */
+/** Pan-European validation domain for Open-Meteo forecasts, ensemble and CAMS (incl. Malta, Crete, Canary Islands). */
 export const EU_DOMAIN = {
-  latMin: 34.0,
+  latMin: 26.5,
   latMax: 71.5,
-  lonMin: -12.0,
-  lonMax: 34.0,
+  lonMin: -20.0,
+  lonMax: 35.5,
 } as const;
 
-/** Outer pan limit when browsing in Europa mode. */
+/** Outer pan limit when browsing in Europa mode — extra southern & western room for Malta, Crete and the Canary Islands above the playback bar. */
 export const EU_MAP_MAX_BOUNDS = {
-  minLon: -14.0,
-  minLat: 33.5,
-  maxLon: 35.0,
-  maxLat: 70.5,
+  minLon: -26.0,
+  minLat: 12.0,
+  maxLon: 40.0,
+  maxLat: 72.5,
 } as const;
 
-/** Default initial framing when switching to Europa mode (UK to Poland, Alps to Stockholm). */
+/** Default initial framing when switching to Europa mode (Canary Islands, Malta & Crete to Scandinavia). */
 export const EU_MAP_FIT_BOUNDS = {
-  minLon: -6.5,
-  minLat: 42.5,
-  maxLon: 20.5,
-  maxLat: 59.5,
+  minLon: -18.5,
+  minLat: 26.5,
+  maxLon: 27.5,
+  maxLat: 60.5,
 } as const;
 
-export const EU_MAP_MIN_ZOOM = 3;
-export const EU_MAP_DEFAULT_CENTER = { lon: 8.5, lat: 50.2 } as const;
+export const EU_MAP_MIN_ZOOM = 2.5;
+export const EU_MAP_DEFAULT_CENTER = { lon: 6.5, lat: 46.5 } as const;
 
 export type EuCitySpec = {
   id: string;
@@ -55,6 +55,9 @@ export const EU_FEATURED_CITIES: readonly EuCitySpec[] = [
   { id: "eu-dublin", name: "Dublin", countryCode: "IE", latitude: 53.35, longitude: -6.26 },
   { id: "eu-prague", name: "Praag", countryCode: "CZ", latitude: 50.08, longitude: 14.44 },
   { id: "eu-warsaw", name: "Warschau", countryCode: "PL", latitude: 52.23, longitude: 21.01 },
+  { id: "eu-valletta", name: "Valletta", countryCode: "MT", latitude: 35.9, longitude: 14.51 },
+  { id: "eu-heraklion", name: "Heraklion", countryCode: "GR", latitude: 35.34, longitude: 25.14 },
+  { id: "eu-tenerife", name: "Tenerife", countryCode: "ES", latitude: 28.46, longitude: -16.25 },
 ] as const;
 
 export function parseRegionParam(raw: string | null | undefined): RegionScope {

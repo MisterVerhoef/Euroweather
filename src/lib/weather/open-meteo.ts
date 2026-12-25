@@ -8,7 +8,9 @@ import {
   DAILY_PARAMS,
   FETCH_TIMEOUT_MS,
   FORECAST_DAYS,
+  FORECAST_MINUTELY_15_STEPS,
   HOURLY_PARAMS,
+  MINUTELY_15_PARAMS,
   WEATHER_TIMEZONE,
 } from "./constants";
 import { WeatherUpstreamError } from "./errors";
@@ -17,6 +19,7 @@ import { modelSwitchAtFromCurrent } from "./seamless";
 import type {
   DailyForecast,
   OpenMeteoForecastPayload,
+  PrecipitationSlot,
   WeatherConditions,
   WeatherForecastResponse,
 } from "./types";
@@ -66,6 +69,8 @@ export function buildOpenMeteoUrl(
     current: CURRENT_PARAMS.join(","),
     hourly: HOURLY_PARAMS.join(","),
     daily: DAILY_PARAMS.join(","),
+    minutely_15: MINUTELY_15_PARAMS.join(","),
+    forecast_minutely_15: String(FORECAST_MINUTELY_15_STEPS),
   });
 }
 
@@ -161,6 +166,23 @@ export function mapOpenMeteoPayload(
   );
   const currentCloudCover = requireNumber(current.cloud_cover, "cloud_cover");
 
+  const precipitation2h: PrecipitationSlot[] = [];
+  const minutely15 = payload.minutely_15;
+  if (minutely15?.time?.length) {
+    const limit = Math.min(minutely15.time.length, FORECAST_MINUTELY_15_STEPS);
+    for (let i = 0; i < limit; i++) {
+      const time = minutely15.time[i];
+      const value = minutely15.precipitation?.[i];
+      if (!time || value == null || !Number.isFinite(value)) {
+        continue;
+      }
+      precipitation2h.push({
+        time,
+        precipitationMm: Math.max(0, value),
+      });
+    }
+  }
+
   return {
     location: {
       latitude: payload.latitude ?? latitude,
@@ -185,6 +207,7 @@ export function mapOpenMeteoPayload(
       ...dayFlag(current.is_day),
     },
     hourly: hourlyRows,
+    ...(precipitation2h.length > 0 ? { precipitation2h } : {}),
     daily: dailyRows,
     modelSwitchAt: modelSwitchAtFromCurrent(requireString(current.time, "current.time")),
     source: {

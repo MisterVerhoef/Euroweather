@@ -1,6 +1,7 @@
 import type { EnsembleSpreadResponse } from "@/lib/ensemble/types";
 import type { WEATHER_TIMEZONE } from "./constants";
 import type { OpenMeteoRegionalModelId } from "./model-router";
+import type { UvIndexData } from "./uv";
 
 export type WeatherErrorCode =
   | "invalid_params"
@@ -43,10 +44,21 @@ export type DailyForecast = {
   weatherCode: number;
 };
 
+export type PrecipitationSlot = {
+  /** Local Europe/Amsterdam ISO timestamp (YYYY-MM-DDTHH:MM). */
+  time: string;
+  /** Accumulated precipitation in this interval (mm). */
+  precipitationMm: number;
+};
+
 export type WeatherForecastResponse = {
   location: WeatherLocation;
   current: WeatherConditions;
   hourly: WeatherConditions[];
+  /** Optional 15-minute precipitation forecast covering the next 2 hours. */
+  precipitation2h?: PrecipitationSlot[];
+  /** Optional current and daily peak UV index from CAMS. */
+  uvIndex?: UvIndexData;
   /** Daily ECMWF (and late HARMONIE) rows; the UI starts after the model switch. */
   daily: DailyForecast[];
   /**
@@ -103,5 +115,9 @@ export type OpenMeteoForecastPayload = {
     weather_code?: (number | null)[];
     wind_speed_10m_max?: (number | null)[];
     wind_direction_10m_dominant?: (number | null)[];
+  };
+  minutely_15?: {
+    time?: string[];
+    precipitation?: (number | null)[];
   };
 };

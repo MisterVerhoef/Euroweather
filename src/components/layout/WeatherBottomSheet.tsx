@@ -10,7 +10,7 @@ import {
   type TransitionEvent as ReactTransitionEvent,
 } from "react";
 
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { IconMap } from "@/components/icons/ChromeIcons";
 
 export type BottomSheetSnap = "peek" | "expanded";
 
@@ -18,6 +18,7 @@ type WeatherBottomSheetProps = {
   snap: BottomSheetSnap;
   onSnapChange: (snap: BottomSheetSnap) => void;
   onLayoutSettled: () => void;
+  placeName?: string | null;
   peek: ReactNode;
   children: ReactNode;
   /** Height in px used for positioning radar controls above the sheet */
@@ -28,6 +29,7 @@ export function WeatherBottomSheet({
   snap,
   onSnapChange,
   onLayoutSettled,
+  placeName,
   peek,
   children,
   onVisibleHeightChange,
@@ -149,32 +151,48 @@ export function WeatherBottomSheet({
       role="region"
       aria-labelledby={headingId}
     >
-      <div className="weather-bottom-sheet__toolbar">
-        <div
-          className="weather-bottom-sheet__handle"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          data-testid="weather-sheet-handle"
-        >
-          <span className="weather-bottom-sheet__grab" aria-hidden />
-          <span className="sr-only">Sleep om weerdetails te vergroten of te verkleinen</span>
-        </div>
-        <button
-          type="button"
-          className="weather-bottom-sheet__expand-btn focus-ring"
-          onClick={(event) => {
-            event.stopPropagation();
-            onSnapChange(snap === "peek" ? "expanded" : "peek");
-          }}
-          aria-expanded={snap === "expanded"}
-          aria-controls={sheetId}
-          data-testid="weather-sheet-expand"
-        >
-          {snap === "peek" ? "Meer weer" : "Minder weer"}
-        </button>
+      <div
+        className="weather-bottom-sheet__handle"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        data-testid="weather-sheet-handle"
+      >
+        <span className="weather-bottom-sheet__grab" aria-hidden />
+        <span className="sr-only">
+          Sleep om weerdetails te vergroten of te verkleinen
+        </span>
       </div>
+
+      {snap === "expanded" ? (
+        <header
+          className="weather-bottom-sheet__expanded-header"
+          data-testid="weather-sheet-header"
+        >
+          <h2
+            id={headingId}
+            className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-[var(--foreground)]"
+          >
+            {placeName ? `Weer · ${placeName}` : "Weerdetails"}
+          </h2>
+          <button
+            type="button"
+            className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-xs font-semibold text-[var(--foreground)]"
+            onClick={() => onSnapChange("peek")}
+            aria-expanded
+            aria-controls={sheetId}
+            data-testid="weather-sheet-expand"
+          >
+            <IconMap className="h-4 w-4 text-[var(--accent)]" />
+            <span>Kaart</span>
+          </button>
+        </header>
+      ) : (
+        <h2 id={headingId} className="sr-only">
+          Weerdetails
+        </h2>
+      )}
 
       <div
         className={`weather-bottom-sheet__peek${
@@ -187,15 +205,7 @@ export function WeatherBottomSheet({
       </div>
 
       {snap === "expanded" ? (
-        <div className="weather-bottom-sheet__body">
-          <h2 id={headingId} className="sr-only">
-            Weerdetails
-          </h2>
-          <div className="pb-3">
-            <ThemeToggle />
-          </div>
-          {children}
-        </div>
+        <div className="weather-bottom-sheet__body">{children}</div>
       ) : null}
     </div>
   );

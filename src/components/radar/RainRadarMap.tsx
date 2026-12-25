@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import type {
   GeoJSONSource as MaplibreGeoJSONSource,
-  ImageSource as MaplibreImageSource,
   Map as MaplibreMap,
   MapMouseEvent as MaplibreMouseEvent,
   MapSourceDataEvent,
@@ -23,7 +22,6 @@ import {
   padBBox,
   radarImageCoordinates,
   RADAR_LAYER_ID,
-  RADAR_OVERLAY_OPACITY,
   RADAR_SOURCE_ID,
 } from "@/lib/radar/map-style";
 import {
@@ -118,6 +116,10 @@ import {
   syncWarningOverlay,
   WARNINGS_FILL_LAYER_ID,
 } from "./warnings-overlay";
+import {
+  applyRadarFrameOverlay,
+  removeRadarFrameOverlay,
+} from "./radar-frame-overlay";
 
 import {
   setAtmosphereDeckLayer,
@@ -655,11 +657,13 @@ function keepMarkerClearOfChrome(
   if (remainingWidth < 48 || remainingHeight < 48) {
     return;
   }
-  const margin = 8;
-  const minX = insets.left + margin;
-  const maxX = width - insets.right - margin;
-  const minY = insets.top + margin;
-  const maxY = height - insets.bottom - margin;
+  const marginX = 12;
+  const marginTop = 40;
+  const marginBottom = 28;
+  const minX = insets.left + marginX;
+  const maxX = width - insets.right - marginX;
+  const minY = insets.top + marginTop;
+  const maxY = height - insets.bottom - marginBottom;
   let dx = 0;
   let dy = 0;
   if (point.x < minX) {
@@ -726,6 +730,7 @@ function clampViewToNl(
   map.jumpTo({
     center: VIEW_FIT_CENTER,
     zoom: appZoomToMaplibre(desiredZoom),
+    padding: { top: pad.top, right: pad.right, bottom: pad.bottom, left: pad.left },
   });
 
   // Keep the centre inside the padded NL max bounds.
@@ -745,57 +750,15 @@ function clampViewToNl(
   syncMapViewDataset(container, map, currentMarkerPoint(marker));
 }
 
-/** Add the radar image source + raster layer above the basemap layers. */
-function ensureRadarSource(
-  map: MaplibreMap,
-  url: string,
-): MaplibreImageSource | null {
-  try {
-    const existing = map.getSource(RADAR_SOURCE_ID) as
-      | MaplibreImageSource
-      | undefined;
-    if (existing) {
-      return existing;
-    }
-    if (!map.isStyleLoaded()) {
-      return null;
-    }
-    map.addSource(RADAR_SOURCE_ID, {
-      type: "image",
-      url,
-      coordinates: RADAR_COORDS,
-    });
-    map.addLayer(
-      {
-        id: RADAR_LAYER_ID,
-        type: "raster",
-        source: RADAR_SOURCE_ID,
-        paint: {
-          "raster-opacity": RADAR_OVERLAY_OPACITY,
-          "raster-fade-duration": 0,
-        },
-      },
-      // Relief shading stays above the radar so slopes remain readable.
-      map.getLayer(HILLSHADE_LAYER_ID) ? HILLSHADE_LAYER_ID : undefined,
-    );
+/** Add or update the radar image source + raster layer above the basemap layers. */
+function ensureRadarSource(map: MaplibreMap, url: string): boolean {
+  return applyRadarFrameOverlay(map, url, RADAR_COORDS, () => {
     raiseWarningOverlay(map);
-    return map.getSource(RADAR_SOURCE_ID) as MaplibreImageSource;
-  } catch {
-    return null;
-  }
+  });
 }
 
 function removeRadarOverlay(map: MaplibreMap): void {
-  try {
-    if (map.getLayer(RADAR_LAYER_ID)) {
-      map.removeLayer(RADAR_LAYER_ID);
-    }
-    if (map.getSource(RADAR_SOURCE_ID)) {
-      map.removeSource(RADAR_SOURCE_ID);
-    }
-  } catch {
-    // Style not ready (yet) — nothing to remove.
-  }
+  removeRadarFrameOverlay(map);
 }
 
 export function RainRadarMap({
@@ -1676,8 +1639,9 @@ export function RainRadarMap({
         if (regionRef.current === "eu") {
           map.setMinZoom(appZoomToMaplibre(EU_MAP_MIN_ZOOM));
           map.setMaxBounds(EU_MAX_BOUNDS_LNG_LAT);
+          const euBottomPad = Math.min(260, Math.max(140, Math.round(clientHeight * 0.29)));
           map.fitBounds(EU_FIT_BOUNDS_LNG_LAT, {
-            padding: { top: 84, right: 24, bottom: 112, left: 24 },
+            padding: { top: 76, right: 24, bottom: euBottomPad, left: 24 },
             duration: 0,
           });
         } else {
@@ -1743,11 +1707,15 @@ export function RainRadarMap({
       });
 
       map.on("sourcedata", (event: MapSourceDataEvent) => {
-        if (event.sourceId !== RADAR_SOURCE_ID || !map) {
+        if (event.sourceId !== RADAR_SOURCE_ID || !map || mapRef.current !== map) {
           return;
         }
-        if (map.isSourceLoaded(RADAR_SOURCE_ID)) {
-          container.dataset.radarFrame = "loaded";
+        try {
+          if (map.getStyle() && map.isSourceLoaded(RADAR_SOURCE_ID)) {
+            container.dataset.radarFrame = "loaded";
+          }
+        } catch {
+          // Style not ready or map removed.
         }
       });
 
@@ -1898,7 +1866,7 @@ export function RainRadarMap({
     frameUrlRef.current = frameUrl;
     const map = mapState;
     const container = containerRef.current;
-    if (!map || !container) {
+    if (!map || mapRef.current !== map || !container) {
       return;
     }
 
@@ -1912,18 +1880,22 @@ export function RainRadarMap({
     container.dataset.radarFrame = "loading";
     const token = ++frameTokenRef.current;
     // MapLibre v5 image sources load from a URL: updateImage({ url }) aborts
-    // the previous request and fetches the new one. The parent hands us
-    // blob: URLs that it revokes once the next frame arrives, but fetches
-    // already in flight keep their reference to the blob, and the stale
-    // request is aborted above before the new one starts.
-    const existing = map.getSource(RADAR_SOURCE_ID) as
-      | MaplibreImageSource
-      | undefined;
-    if (existing) {
-      existing.updateImage({ url: frameUrl, coordinates: RADAR_COORDS });
-    } else if (!ensureRadarSource(map, frameUrl)) {
-      // Style not ready yet; the map "load" handler applies this URL.
+    // the previous request and fetches the new one. Guard against null/unready
+    // map styles (e.g. during initial load or after map.remove()) and retry as
+    // soon as the style becomes ready.
+    let cancelPendingStyle = () => {};
+    if (!ensureRadarSource(map, frameUrl)) {
       pendingFrameUrlRef.current = frameUrl;
+      cancelPendingStyle = runWhenStyleReady(map, () => {
+        if (mapRef.current !== map || frameUrlRef.current !== frameUrl) {
+          return true;
+        }
+        const applied = ensureRadarSource(map, frameUrl);
+        if (applied && pendingFrameUrlRef.current === frameUrl) {
+          pendingFrameUrlRef.current = null;
+        }
+        return applied;
+      });
     }
     // Independent preload of the same blob URL so loading always settles,
     // including at min zoom where MapLibre sourcedata may not fire.
@@ -1957,6 +1929,7 @@ export function RainRadarMap({
     }, FRAME_SETTLE_TIMEOUT_MS);
 
     return () => {
+      cancelPendingStyle();
       window.clearTimeout(timeoutId);
       image.onload = null;
       image.onerror = null;
@@ -1966,15 +1939,22 @@ export function RainRadarMap({
   useEffect(() => {
     const map = mapState;
     const container = containerRef.current;
-    if (!map || !container || layoutEpoch === undefined) {
+    if (!map || mapRef.current !== map || !container || layoutEpoch === undefined) {
       return;
     }
     if (regionRef.current === "eu") {
-      window.requestAnimationFrame(() => map.resize());
+      window.requestAnimationFrame(() => {
+        if (mapRef.current === map) {
+          map.resize();
+        }
+      });
       return;
     }
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
+        if (mapRef.current !== map) {
+          return;
+        }
         clampViewToNl(
           map,
           container,
@@ -2025,8 +2005,12 @@ export function RainRadarMap({
     if (region === "eu") {
       map.setMinZoom(appZoomToMaplibre(EU_MAP_MIN_ZOOM));
       map.setMaxBounds(EU_MAX_BOUNDS_LNG_LAT);
+      const euBottomPad = Math.min(
+        260,
+        Math.max(140, Math.round(container.clientHeight * 0.29)),
+      );
       map.fitBounds(EU_FIT_BOUNDS_LNG_LAT, {
-        padding: { top: 88, right: 24, bottom: 112, left: 24 },
+        padding: { top: 76, right: 24, bottom: euBottomPad, left: 24 },
         duration: 450,
       });
     } else {

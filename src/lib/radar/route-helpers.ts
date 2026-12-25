@@ -57,7 +57,7 @@ export function createRadarTimesHandler<T>(options: {
       const payload = await getTimes();
       return NextResponse.json(payload, {
         headers: {
-          "Cache-Control": `public, max-age=30, s-maxage=${cacheSeconds}, must-revalidate`,
+          "Cache-Control": `public, max-age=60, s-maxage=${cacheSeconds}, must-revalidate`,
         },
       });
     } catch (error) {

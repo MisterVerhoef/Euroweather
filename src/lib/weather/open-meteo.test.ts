@@ -51,6 +51,8 @@ describe("buildOpenMeteoUrl", () => {
     expect(url.searchParams.get("current")).toContain("weather_code");
     expect(url.searchParams.get("current")).not.toContain("time");
     expect(url.searchParams.get("wind_speed_unit")).toBe("kmh");
+    expect(url.searchParams.get("minutely_15")).toBe("precipitation");
+    expect(url.searchParams.get("forecast_minutely_15")).toBe("9");
     expect(url.searchParams.has("apikey")).toBe(false);
   });
 });
@@ -99,6 +101,26 @@ describe("mapOpenMeteoPayload", () => {
     expect(mapOpenMeteoPayload(samplePayload, 52.37, 4.89, "x").current).not.toHaveProperty(
       "isDay",
     );
+  });
+
+  it("maps optional minutely_15 precipitation slots into precipitation2h", () => {
+    const mapped = mapOpenMeteoPayload(
+      {
+        ...samplePayload,
+        minutely_15: {
+          time: ["2026-11-19T18:30", "2026-11-19T18:45", "2026-11-19T19:00"],
+          precipitation: [0, 0.25, -0.1],
+        },
+      },
+      52.37,
+      4.89,
+      "2026-11-19T17:00:00.000Z",
+    );
+    expect(mapped.precipitation2h).toEqual([
+      { time: "2026-11-19T18:30", precipitationMm: 0 },
+      { time: "2026-11-19T18:45", precipitationMm: 0.25 },
+      { time: "2026-11-19T19:00", precipitationMm: 0 },
+    ]);
   });
 
   it("throws when required upstream fields are missing", () => {

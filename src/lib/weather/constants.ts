@@ -53,3 +53,7 @@ export const DAILY_PARAMS = [
   "wind_speed_10m_max",
   "wind_direction_10m_dominant",
 ] as const;
+
+export const MINUTELY_15_PARAMS = ["precipitation"] as const;
+/** 9 quarter-hour points cover the full 2-hour window (T+0:00 through T+2:00). */
+export const FORECAST_MINUTELY_15_STEPS = 9;

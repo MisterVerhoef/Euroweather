@@ -17,8 +17,10 @@ export function mapFitPaddingForLayout(options: {
   panelOpen: boolean;
   chromeBottomPx: number;
   viewportWidth: number;
+  radarChromePx?: number;
+  headerBottomPx?: number;
 }): MapFitPadding {
-  const { isDesktop, chromeBottomPx } = options;
+  const { isDesktop, chromeBottomPx, radarChromePx = 96, headerBottomPx = 68 } = options;
 
   if (isDesktop) {
     // The side panel already shrinks the map column; padding only reserves overlays.
@@ -31,9 +33,9 @@ export function mapFitPaddingForLayout(options: {
   }
 
   return {
-    top: 72,
+    top: Math.max(64, headerBottomPx + 8),
     right: 12,
-    bottom: chromeBottomPx + 72,
+    bottom: chromeBottomPx + radarChromePx + 20,
     left: 12,
   };
 }
