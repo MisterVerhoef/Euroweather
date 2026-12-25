@@ -44,7 +44,11 @@ export const HOURLY_PARAMS = [
   "is_day",
 ] as const;
 
-export const CURRENT_PARAMS = [...HOURLY_PARAMS] as const;
+export const CURRENT_PARAMS = [
+  ...HOURLY_PARAMS,
+  "apparent_temperature",
+  "relative_humidity_2m",
+] as const;
 export const DAILY_PARAMS = [
   "temperature_2m_max",
   "temperature_2m_min",
@@ -52,6 +56,8 @@ export const DAILY_PARAMS = [
   "weather_code",
   "wind_speed_10m_max",
   "wind_direction_10m_dominant",
+  "sunrise",
+  "sunset",
 ] as const;
 
 export const MINUTELY_15_PARAMS = ["precipitation"] as const;

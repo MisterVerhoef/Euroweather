@@ -25,6 +25,10 @@ export type WeatherLocation = {
 export type WeatherConditions = {
   time: string;
   temperature2m: number;
+  /** Feels-like temperature (°C); optional for older cached responses. */
+  apparentTemperature?: number;
+  /** Relative humidity at 2 m (%); optional for older cached responses. */
+  relativeHumidity2m?: number;
   precipitation: number;
   windSpeed10m: number;
   windDirection10m: number;
@@ -42,6 +46,10 @@ export type DailyForecast = {
   windSpeedMax: number;
   windDirectionDominant: number;
   weatherCode: number;
+  /** Local Europe/Amsterdam ISO timestamp (YYYY-MM-DDTHH:MM). */
+  sunrise?: string;
+  /** Local Europe/Amsterdam ISO timestamp (YYYY-MM-DDTHH:MM). */
+  sunset?: string;
 };
 
 export type PrecipitationSlot = {
@@ -90,6 +98,8 @@ export type OpenMeteoForecastPayload = {
   current?: {
     time?: string;
     temperature_2m?: number;
+    apparent_temperature?: number | null;
+    relative_humidity_2m?: number | null;
     precipitation?: number;
     wind_speed_10m?: number;
     wind_direction_10m?: number;
@@ -115,6 +125,8 @@ export type OpenMeteoForecastPayload = {
     weather_code?: (number | null)[];
     wind_speed_10m_max?: (number | null)[];
     wind_direction_10m_dominant?: (number | null)[];
+    sunrise?: (string | null)[];
+    sunset?: (string | null)[];
   };
   minutely_15?: {
     time?: string[];

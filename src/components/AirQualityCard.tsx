@@ -79,12 +79,12 @@ export function AirQualityCard({
   return (
     <section
       aria-labelledby="air-quality-heading"
-      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm"
+      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5"
       data-testid="air-quality-card"
     >
       <h2
         id="air-quality-heading"
-        className="text-lg font-semibold text-[var(--foreground)]"
+        className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
       >
         Lucht
       </h2>

@@ -39,14 +39,14 @@ export function OutdoorAdviceBar({
   return (
     <section
       aria-labelledby="outdoor-advice-heading"
-      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4"
+      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5"
       data-testid="outdoor-advice-bar"
       data-horizon={horizon}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id="outdoor-advice-heading"
-          className="text-sm font-semibold tracking-tight text-[var(--foreground)]"
+          className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
         >
           Kort overzicht
         </h2>

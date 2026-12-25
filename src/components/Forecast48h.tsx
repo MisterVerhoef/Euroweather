@@ -224,12 +224,12 @@ export function Forecast48h({
   return (
     <section
       aria-labelledby="forecast-48h-heading"
-      className={`rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-sm ${layout === "panel" ? "p-4" : "p-4 sm:p-6"}`}
+      className={`rounded-xl border border-[var(--border)] bg-[var(--card)] ${layout === "panel" ? "p-5" : "p-5 sm:p-6"}`}
       data-testid="forecast-48h"
       data-wind-sector-filter={selectedWindSector ?? ""}
       data-wind-filter-mode={selectedWindSector ? windFilterMode : ""}
     >
-      <h2 id="forecast-48h-heading" data-testid="forecast-48h-heading" className="text-base font-semibold tracking-tight">
+      <h2 id="forecast-48h-heading" data-testid="forecast-48h-heading" className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]">
         Verwachting
       </h2>
 

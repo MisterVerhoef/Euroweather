@@ -231,3 +231,51 @@ export function IconWindArrow({
     </svg>
   );
 }
+
+export function IconSunrise({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 2v5" />
+      <path d="m9 5 3-3 3 3" />
+      <path d="M4.93 10.93 6.34 12.34" />
+      <path d="M19.07 10.93 17.66 12.34" />
+      <path d="M2 18h20" />
+      <path d="M7 18a5 5 0 0 1 10 0" />
+    </svg>
+  );
+}
+
+export function IconSunset({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 2v5" />
+      <path d="m9 4 3 3 3-3" />
+      <path d="M4.93 10.93 6.34 12.34" />
+      <path d="M19.07 10.93 17.66 12.34" />
+      <path d="M2 18h20" />
+      <path d="M7 18a5 5 0 0 1 10 0" />
+    </svg>
+  );
+}

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import {
   formatIntegerNl,
   formatMmNl,
+  formatTempIntegerNl,
   formatWindForceShortNl,
   isWindstil,
   windDirectionToCompass,
@@ -39,6 +40,12 @@ export function WeatherPeekBar({
   const { current } = forecast;
   const weather = describeWeather(current.weatherCode);
   const temp = formatIntegerNl(current.temperature2m);
+  const showFeelsLike =
+    current.apparentTemperature !== undefined &&
+    Math.abs(Math.round(current.apparentTemperature) - Math.round(current.temperature2m)) >= 1;
+  const feelsLikeLabel = showFeelsLike && current.apparentTemperature !== undefined
+    ? formatTempIntegerNl(current.apparentTemperature)
+    : null;
   const precip = formatMmNl(current.precipitation);
   const calm = isWindstil(current.windSpeed10m);
   const windLabel = calm
@@ -73,6 +80,14 @@ export function WeatherPeekBar({
             </p>
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-[var(--muted)]">
               <span className="truncate">{placeName}</span>
+              {feelsLikeLabel ? (
+                <span
+                  className="shrink-0 tabular-nums"
+                  data-testid="weather-peek-feels-like"
+                >
+                  · voelt als {feelsLikeLabel}
+                </span>
+              ) : null}
               {warningColor ? (
                 <span
                   className={`weather-warning-badge weather-warning-badge--${warningColor} shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold`}

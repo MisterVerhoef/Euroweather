@@ -145,6 +145,8 @@ export function mapOpenMeteoPayload(
       ) {
         continue;
       }
+      const sunrise = daily.sunrise?.[i];
+      const sunset = daily.sunset?.[i];
       dailyRows.push({
         date: requireString(daily.time[i], `daily.time[${i}]`),
         temperatureMin,
@@ -156,6 +158,8 @@ export function mapOpenMeteoPayload(
           daily.weather_code?.[i],
           precipitationSum,
         ),
+        ...(typeof sunrise === "string" && sunrise.length > 0 ? { sunrise } : {}),
+        ...(typeof sunset === "string" && sunset.length > 0 ? { sunset } : {}),
       });
     }
   }
@@ -192,6 +196,14 @@ export function mapOpenMeteoPayload(
     current: {
       time: requireString(current.time, "current.time"),
       temperature2m: requireNumber(current.temperature_2m, "temperature_2m"),
+      ...(typeof current.apparent_temperature === "number" &&
+      Number.isFinite(current.apparent_temperature)
+        ? { apparentTemperature: current.apparent_temperature }
+        : {}),
+      ...(typeof current.relative_humidity_2m === "number" &&
+      Number.isFinite(current.relative_humidity_2m)
+        ? { relativeHumidity2m: Math.min(100, Math.max(0, current.relative_humidity_2m)) }
+        : {}),
       precipitation: currentPrecipitation,
       windSpeed10m: requireNumber(current.wind_speed_10m, "wind_speed_10m"),
       windDirection10m: requireNumber(

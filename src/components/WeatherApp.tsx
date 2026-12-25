@@ -61,7 +61,9 @@ import {
   FavoriteToggleButton,
   ShareLinkButton,
 } from "./PlaceActions";
+import { FavoritePlacesStrip } from "./FavoritePlacesStrip";
 import { useFavorites } from "@/lib/location/use-favorites";
+import { useFavoritesWeather } from "@/lib/location/use-favorites-weather";
 import type { FavoritePlace } from "@/lib/location/favorites";
 import { MobileTopBar } from "./layout/MobileTopBar";
 import {
@@ -133,6 +135,7 @@ export function WeatherApp() {
   const [forecast, setForecast] = useState<WeatherForecastResponse | null>(
     null,
   );
+  const favoritesWeather = useFavoritesWeather(favorites, location, forecast);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<WeatherFetchError | null>(null);
   const [stale, setStale] = useState(false);
@@ -220,7 +223,7 @@ export function WeatherApp() {
       observer.disconnect();
       window.removeEventListener("resize", measureHeaderBottom);
     };
-  }, [layoutEpoch, sheetSnap, panelOpen, geoError, isDesktopLayout, error]);
+  }, [layoutEpoch, sheetSnap, panelOpen, geoError, isDesktopLayout, error, favorites.length, topPanelCollapsed]);
 
   const mapFitPadding = useMemo(() => {
     if (typeof window === "undefined") {
@@ -815,6 +818,13 @@ export function WeatherApp() {
                     variant="icon"
                   />
                 </div>
+                <FavoritePlacesStrip
+                  favorites={favorites}
+                  activeLocation={location}
+                  weatherByKey={favoritesWeather}
+                  onSelectFavorite={handleSelectFavorite}
+                  onSaveCurrent={handleToggleFavorite}
+                />
                 <GeolocationAlert message={geoError} />
               </>
             ) : (
@@ -841,6 +851,15 @@ export function WeatherApp() {
                   onGeoResult={handleGeoResult}
                   onGeoError={setGeoError}
                 />
+                {topPanelCollapsed && location ? (
+                  <FavoritePlacesStrip
+                    favorites={favorites}
+                    activeLocation={location}
+                    weatherByKey={favoritesWeather}
+                    onSelectFavorite={handleSelectFavorite}
+                    onSaveCurrent={handleToggleFavorite}
+                  />
+                ) : null}
                 <GeolocationAlert message={geoError} />
               </>
             )}

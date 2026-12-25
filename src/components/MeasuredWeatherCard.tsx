@@ -44,13 +44,13 @@ export function MeasuredWeatherCard({ data, now }: MeasuredWeatherCardProps) {
   return (
     <section
       aria-labelledby="measured-weather-heading"
-      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm"
+      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5"
       data-testid="measured-weather-card"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h2
           id="measured-weather-heading"
-          className="text-lg font-semibold text-[var(--foreground)]"
+          className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
         >
           Gemeten · {station.name}
         </h2>

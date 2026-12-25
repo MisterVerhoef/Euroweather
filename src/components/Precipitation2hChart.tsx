@@ -133,7 +133,7 @@ export function Precipitation2hChart({ forecast }: Precipitation2hChartProps) {
         <div className="min-w-0">
           <h2
             id="precip-2h-heading"
-            className="text-base font-semibold tracking-tight text-[var(--foreground)]"
+            className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
           >
             Neerslag · komende 2 uur
           </h2>

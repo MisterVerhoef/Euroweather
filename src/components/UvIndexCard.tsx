@@ -61,7 +61,7 @@ export function UvIndexCard({ uvIndex }: UvIndexCardProps) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2
           id="uv-index-heading"
-          className="text-base font-semibold tracking-tight text-[var(--foreground)]"
+          className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
         >
           UV-index
         </h2>

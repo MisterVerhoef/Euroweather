@@ -46,7 +46,11 @@ describe("buildOpenMeteoUrl", () => {
     expect(url.searchParams.get("forecast_hours")).toBeNull();
     expect(url.searchParams.get("daily")).toContain("temperature_2m_min");
     expect(url.searchParams.get("daily")).toContain("precipitation_sum");
+    expect(url.searchParams.get("daily")).toContain("sunrise");
+    expect(url.searchParams.get("daily")).toContain("sunset");
     expect(url.searchParams.get("current")).toContain("temperature_2m");
+    expect(url.searchParams.get("current")).toContain("apparent_temperature");
+    expect(url.searchParams.get("current")).toContain("relative_humidity_2m");
     expect(url.searchParams.get("hourly")).toContain("cloud_cover");
     expect(url.searchParams.get("current")).toContain("weather_code");
     expect(url.searchParams.get("current")).not.toContain("time");
@@ -231,5 +235,36 @@ describe("mapOpenMeteoPayload daily rows", () => {
       windDirectionDominant: 225,
     });
     expect(mapped.daily[1]?.weatherCode).toBe(2);
+  });
+
+  it("maps feels-like temperature, humidity, and sunrise/sunset when present", () => {
+    const mapped = mapOpenMeteoPayload(
+      {
+        ...samplePayload,
+        current: {
+          ...samplePayload.current,
+          apparent_temperature: 6.4,
+          relative_humidity_2m: 84,
+        },
+        daily: {
+          time: ["2026-11-19"],
+          temperature_2m_max: [10],
+          temperature_2m_min: [5],
+          precipitation_sum: [0],
+          weather_code: [2],
+          wind_speed_10m_max: [20],
+          wind_direction_10m_dominant: [200],
+          sunrise: ["2026-11-19T08:06"],
+          sunset: ["2026-11-19T16:40"],
+        },
+      },
+      52.37,
+      4.89,
+      "2026-11-19T17:00:00.000Z",
+    );
+    expect(mapped.current.apparentTemperature).toBe(6.4);
+    expect(mapped.current.relativeHumidity2m).toBe(84);
+    expect(mapped.daily[0]?.sunrise).toBe("2026-11-19T08:06");
+    expect(mapped.daily[0]?.sunset).toBe("2026-11-19T16:40");
   });
 });

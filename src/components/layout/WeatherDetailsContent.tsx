@@ -133,7 +133,7 @@ export function WeatherDetailsContent({
   );
 
   const isPanel = forecastLayout === "panel";
-  const stackGapClass = isPanel ? "gap-3.5" : "gap-5";
+  const stackGapClass = isPanel ? "gap-4" : "gap-5";
 
   return (
     <div

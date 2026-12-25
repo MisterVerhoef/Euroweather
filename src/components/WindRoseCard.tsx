@@ -170,7 +170,7 @@ export function WindRoseCard({
         <div>
           <h2
             id="wind-rose-heading"
-            className="text-base font-semibold tracking-tight text-[var(--foreground)]"
+            className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
           >
             Windroos
           </h2>
