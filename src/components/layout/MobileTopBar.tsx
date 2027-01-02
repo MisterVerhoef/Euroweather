@@ -124,7 +124,15 @@ export function MobileTopBar({
             >
               <IconClose />
             </button>
-          ) : null}
+          ) : (
+            <GeolocationButton
+              disabled={loading}
+              onError={onGeoError}
+              onResult={onGeoResult}
+              variant="icon"
+              region={region}
+            />
+          )}
         </div>
       ) : (
         <div className="mobile-top-bar__compact" data-testid="top-panel-compact">

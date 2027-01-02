@@ -163,7 +163,11 @@ test.describe("C1 polish", () => {
     await openAmsterdamOnMap(page);
     await expandRadarBarIfNeeded(page);
     await page.getByTestId("rain-radar-legend-toggle").click();
-    await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible();
+    await expect(
+      page
+        .getByTestId("rain-radar-legend")
+        .getByRole("button", { name: "Sluiten", exact: true }),
+    ).toBeVisible();
     const marker = page.locator(".radar-marker-dot");
     await expect(marker).toBeVisible();
     const markerBox = await marker.boundingBox();

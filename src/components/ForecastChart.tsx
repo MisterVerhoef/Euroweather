@@ -111,7 +111,9 @@ export function ForecastChart({
     <figure
       className="w-full overflow-x-auto"
       data-testid="forecast-chart"
+      role="region"
       aria-labelledby="forecast-chart-caption"
+      tabIndex={0}
     >
       <figcaption id="forecast-chart-caption" className="sr-only">
         Temperatuurverloop en neerslag voor de komende uren

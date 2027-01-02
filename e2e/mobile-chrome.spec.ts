@@ -119,7 +119,7 @@ test.describe("mobile radar bar (390 px)", () => {
       }
     });
     await openAmsterdamOnMap(page);
-    await page.getByTestId("weather-sheet-expand").click();
+    await page.getByTestId("weather-peek-bar").click();
     await expect(page.locator(".map-first-app")).toHaveAttribute("data-sheet-snap", "expanded");
     await page.waitForTimeout(600);
     await expect(page.getByTestId("rain-radar-chrome")).toBeHidden();

@@ -295,7 +295,7 @@ test.describe("map-first layout @mobile", () => {
     );
     await expectHitTargetAboveRadar(page, page.getByTestId("weather-peek-bar"));
 
-    await page.getByTestId("weather-sheet-expand").click();
+    await page.getByTestId("weather-peek-bar").click();
     await expect(page.getByTestId("weather-bottom-sheet")).toHaveAttribute(
       "data-sheet-snap",
       "expanded",

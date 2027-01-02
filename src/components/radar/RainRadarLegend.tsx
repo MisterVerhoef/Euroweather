@@ -142,7 +142,7 @@ export function RainRadarLegend({ mapFirst, atmosphereOn, cloudsOn }: RainRadarL
       <div className="hidden lg:contents">
         <LegendFull atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
       </div>
-      <div className="flex flex-col gap-1.5 lg:hidden">
+      <div className="flex flex-col gap-1 lg:hidden">
         {open ? (
           <>
             <div className="flex items-center justify-between gap-2">

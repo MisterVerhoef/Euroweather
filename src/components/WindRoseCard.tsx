@@ -257,7 +257,7 @@ export function WindRoseCard({
         <svg
           viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}
           className="wind-rose-svg h-auto w-full max-w-[260px] select-none overflow-visible"
-          role="img"
+          role="group"
           aria-label={`Interactieve windroos over ${summary.totalCount} ${unitLabel}. ${
             summary.dominantSector
               ? `Overheersende richting ${summary.dominantSector.nameNl} (${formatIntegerNl(summary.dominantSector.sharePct)}%), piek Beaufort ${summary.peakBeaufort}.`

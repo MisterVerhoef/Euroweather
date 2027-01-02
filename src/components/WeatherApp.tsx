@@ -71,7 +71,7 @@ import {
   type BottomSheetSnap,
 } from "./layout/WeatherBottomSheet";
 import { WeatherDetailsContent } from "./layout/WeatherDetailsContent";
-import { WeatherPeekBar } from "./layout/WeatherPeekBar";
+import { WeatherPeekBar, WeatherPeekStatusBar } from "./layout/WeatherPeekBar";
 import { WeatherSidePanel } from "./layout/WeatherSidePanel";
 import { RainRadarLazy } from "./radar/RainRadarLazy";
 
@@ -693,7 +693,15 @@ export function WeatherApp() {
       location && error && weatherErrorAllowsRetry(error.code)
         ? () => void fetchWeather(location)
         : undefined,
-    onDomainSearchFocus: () => locationSearchRef.current?.focus(),
+    onDomainSearchFocus: () => {
+      if (isDesktopLayout) {
+        locationSearchRef.current?.focus();
+        return;
+      }
+      // Mobiel is het zoekveld na een keuze ingeklapt (compacte balk);
+      // klap het paneel eerst open, dat focust het veld daarna zelf.
+      expandTopPanel(true);
+    },
     warningsStatus: region === "nl" ? warningsStatus : null,
     warnings: region === "nl" ? warnings : [],
     sharedMoment,
@@ -955,12 +963,20 @@ export function WeatherApp() {
                 }}
               />
             ) : (
-              <p
-                className="px-4 py-3 text-sm text-[var(--muted)]"
-                data-testid="weather-prompt"
-              >
-                Zoek een plaats of gebruik je locatie om het actuele weer te zien.
-              </p>
+              <WeatherPeekStatusBar
+                placeName={location?.name ?? null}
+                statusLabel={
+                  location
+                    ? error
+                      ? "Verwachting niet beschikbaar"
+                      : "Laden…"
+                    : "Zoek een plaats of gebruik je locatie om het actuele weer te zien."
+                }
+                onExpand={() => {
+                  setSheetSnap("expanded");
+                  window.requestAnimationFrame(() => bumpLayout());
+                }}
+              />
             )
           }
         >

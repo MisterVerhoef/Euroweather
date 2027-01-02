@@ -56,4 +56,9 @@ describe("computeSunSchedule", () => {
     expect(computeSunSchedule("2026-12-25T12:00", [withoutSun])).toBeNull();
     expect(computeSunSchedule("2026-12-25T12:00", [])).toBeNull();
   });
+
+  it("returns null when daily is missing", () => {
+    expect(computeSunSchedule("2026-12-25T12:00", undefined)).toBeNull();
+    expect(computeSunSchedule("2026-12-25T12:00", null)).toBeNull();
+  });
 });

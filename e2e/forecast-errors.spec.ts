@@ -29,11 +29,13 @@ function buildHourly48() {
     hours.push({
       time: `${day}T${String(h).padStart(2, "0")}:00`,
       temperature2m: 10 + (i % 5),
-      precipitation: i === 6 ? 2.4 : 0,
+      // 14:00 vandaag: valt binnen de getoonde slice (vanaf 13:00) maar is
+      // geen 3-uurs slot, dus pas zichtbaar na "Toon alle uren".
+      precipitation: i === 14 ? 2.4 : 0,
       windSpeed10m: 18,
       windDirection10m: 225,
       cloudCover: 60,
-      weatherCode: i === 6 ? 61 : 3,
+      weatherCode: i === 14 ? 61 : 3,
     });
   }
   return hours;
@@ -157,33 +159,39 @@ test.describe("48h forecast and errors", () => {
     await expect(scope.getByTestId("forecast-chart")).toBeVisible();
     await expect(scope.getByTestId("forecast-chart-precip-legend")).toBeVisible();
 
-    const width = page.viewportSize()?.width ?? 1280;
-    if (width >= 1024) {
-      await expect(scope.getByTestId("forecast-table-wrap")).toBeVisible();
-      await expect(scope.getByTestId("forecast-mobile")).toHaveCount(0);
-      await expect(scope.getByTestId("forecast-table")).toBeVisible();
-      await expect(
-        scope.getByRole("columnheader", { name: "Vandaag" }),
-      ).toBeVisible();
-      await expect(
-        scope.getByTestId("forecast-table").getByRole("cell", { name: "2,4 mm" }),
-      ).toBeVisible();
+    // Desktop-paneel en mobiele sheet gebruiken beide de panel-layout: de
+    // tabel is altijd zichtbaar en forecast-mobile (alleen in de default-
+    // layout) wordt niet gerenderd.
+    await expect(scope.getByTestId("forecast-table-wrap")).toBeVisible();
+    await expect(scope.getByTestId("forecast-mobile")).toHaveCount(0);
+    await expect(scope.getByTestId("forecast-table")).toBeVisible();
+    await expect(
+      scope.getByRole("columnheader", { name: "Vandaag" }),
+    ).toBeVisible();
 
-      const toggle = scope.getByTestId("forecast-hour-toggle");
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
-      await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      const rowCount = await scope
-        .getByTestId("forecast-table")
-        .locator("tbody tr")
-        .count();
-      expect(rowCount).toBeGreaterThan(16);
-    } else {
-      await expect(scope.getByTestId("forecast-mobile")).toBeVisible();
-      await expect(scope.getByTestId("forecast-table-wrap")).toBeHidden();
-    }
+    // Standaard toont de tabel "Elke 3 uur" vanaf nu; de mock zet 2,4 mm op
+    // 14:00 (geen 3-uurs slot), dus klap eerst alle uren open voordat we die
+    // cel controleren.
+    const toggle = scope.getByTestId("forecast-hour-toggle");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const rowCount = await scope
+      .getByTestId("forecast-table")
+      .locator("tbody tr")
+      .count();
+    expect(rowCount).toBeGreaterThan(16);
+    await expect(
+      scope.getByTestId("forecast-table").getByRole("cell", { name: "2,4 mm" }),
+    ).toBeVisible();
 
     const input = page.getByTestId("location-search-input");
+    // Mobiel is het zoekveld na de keuze ingeklapt (compacte balk); open het
+    // eerst via de zoekknop, alleen als het veld niet zichtbaar is.
+    if (!(await input.isVisible())) {
+      await page.getByTestId("top-panel-search").click();
+      await expect(input).toBeVisible();
+    }
     await expect(input).toHaveValue("Utrecht");
   });
 
@@ -314,6 +322,12 @@ test.describe("48h forecast and errors", () => {
     });
 
     const search = page.getByTestId("location-search-input");
+    // Mobiel is het zoekveld na de keuze ingeklapt (compacte balk); open het
+    // eerst via de zoekknop, alleen als het veld niet zichtbaar is.
+    if (!(await search.isVisible())) {
+      await page.getByTestId("top-panel-search").click();
+      await expect(search).toBeVisible();
+    }
     await search.fill("Utre");
     await expect(page.getByTestId("location-suggestions")).toBeVisible();
     await search.press("Enter");

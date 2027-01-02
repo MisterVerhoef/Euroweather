@@ -206,7 +206,11 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     const legendToggle = page.getByTestId("rain-radar-legend-toggle");
     if (await legendToggle.isVisible()) {
       await legendToggle.click();
-      await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible();
+      await expect(
+        page
+          .getByTestId("rain-radar-legend")
+          .getByRole("button", { name: "Sluiten", exact: true }),
+      ).toBeVisible();
     }
     const cloudsLegend = page.locator('[data-testid="clouds-legend"]:visible');
     await expect(cloudsLegend).toBeVisible();
@@ -287,7 +291,11 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     // Legenda open: de zoekkaart (Amsterdam) blijft zichtbaar en de balk
     // eet maximaal circa de helft van de gap tussen zoekkaart en sheet.
     await page.getByTestId("rain-radar-legend-toggle").click();
-    await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible();
+    await expect(
+      page
+        .getByTestId("rain-radar-legend")
+        .getByRole("button", { name: "Sluiten", exact: true }),
+    ).toBeVisible();
 
     const searchBox = await page.getByTestId("map-search-overlay").boundingBox();
     const chromeBox = await page.getByTestId("rain-radar-chrome").boundingBox();

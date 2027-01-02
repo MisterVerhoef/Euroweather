@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  ensureMobileActionMenuOpen,
   ensureWeatherDetailsVisible,
   registerBaselineMocks,
   visibleWeatherScope,
@@ -28,13 +29,18 @@ async function openAndFindToggle(page: Page) {
   await registerBaselineMocks(page);
   await page.goto(URL);
   await ensureWeatherDetailsVisible(page);
+  // Mobiel (viewport < 1024) zit de theme-toggle in het actiemenu van de
+  // compacte bovenbalk; open dat menu eerst. Desktop is ongewijzigd.
+  await ensureMobileActionMenuOpen(page);
   const toggle = page.locator('[data-testid="theme-toggle"]:visible').first();
   await toggle.scrollIntoViewIfNeeded();
   await expect(toggle).toBeVisible();
   return toggle;
 }
 
-function visibleOption(page: Page, id: string) {
+async function visibleOption(page: Page, id: string) {
+  // Na een reload is het mobiele actiemenu weer dicht; open het zo nodig eerst.
+  await ensureMobileActionMenuOpen(page);
   return page.locator(`[data-testid="theme-option-${id}"]:visible`).first();
 }
 
@@ -48,9 +54,9 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       expect(await dataTheme(page)).toBeUndefined();
       expect(await bodyBg(page)).toBe(DARK_BG);
       await expect(toggle).toHaveAttribute("role", "radiogroup");
-      await expect(visibleOption(page, "system")).toHaveAttribute("aria-checked", "true");
-      await expect(visibleOption(page, "light")).toHaveAttribute("aria-checked", "false");
-      await expect(visibleOption(page, "dark")).toHaveAttribute("aria-checked", "false");
+      await expect(await visibleOption(page, "system")).toHaveAttribute("aria-checked", "true");
+      await expect(await visibleOption(page, "light")).toHaveAttribute("aria-checked", "false");
+      await expect(await visibleOption(page, "dark")).toHaveAttribute("aria-checked", "false");
     });
   });
 
@@ -63,20 +69,20 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       const toggle = await openAndFindToggle(page);
       await expect(toggle).toHaveAttribute("aria-label", "Weergave");
       for (const id of ["system", "light", "dark"]) {
-        const option = visibleOption(page, id);
+        const option = await visibleOption(page, id);
         const box = await option.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(44);
         expect(box!.height).toBeGreaterThanOrEqual(44);
         await expect(option).toHaveAttribute("aria-label", `Weergave: ${id === "system" ? "Systeem" : id === "light" ? "Licht" : "Donker"}`);
       }
       // Keyboard: focus an option, Enter selects it; arrows move + select.
-      const optionLight = visibleOption(page, "light");
+      const optionLight = await visibleOption(page, "light");
       await optionLight.focus();
       await page.keyboard.press("Enter");
       await expect(optionLight).toHaveAttribute("aria-checked", "true");
       expect(await storedTheme(page)).toBe("light");
       await page.keyboard.press("ArrowDown");
-      const optionDark = visibleOption(page, "dark");
+      const optionDark = await visibleOption(page, "dark");
       await expect(optionDark).toHaveAttribute("aria-checked", "true");
       await expect(optionDark).toBeFocused();
       expect(await storedTheme(page)).toBe("dark");
@@ -93,7 +99,7 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
     }) => {
       await openAndFindToggle(page);
       expect(await bodyBg(page)).toBe(LIGHT_BG);
-      await (visibleOption(page, "dark")).click();
+      await (await visibleOption(page, "dark")).click();
       expect(await bodyBg(page)).toBe(DARK_BG);
       expect(await storedTheme(page)).toBe("dark");
       expect(await dataTheme(page)).toBe("dark");
@@ -101,16 +107,16 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       await ensureWeatherDetailsVisible(page);
       expect(await dataTheme(page)).toBe("dark");
       expect(await bodyBg(page)).toBe(DARK_BG);
-      await expect(visibleOption(page, "dark")).toHaveAttribute("aria-checked", "true");
+      await expect(await visibleOption(page, "dark")).toHaveAttribute("aria-checked", "true");
     });
 
     test("weer Systeem na een expliciete keuze herstelt het volgen van het systeem", async ({
       page,
     }) => {
       await openAndFindToggle(page);
-      await (visibleOption(page, "dark")).click();
+      await (await visibleOption(page, "dark")).click();
       expect(await dataTheme(page)).toBe("dark");
-      await (visibleOption(page, "system")).click();
+      await (await visibleOption(page, "system")).click();
       expect(await storedTheme(page)).toBe("system");
       expect(await dataTheme(page)).toBeUndefined();
       // colorScheme is light in this block: the page follows the system again.
@@ -119,7 +125,7 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       await ensureWeatherDetailsVisible(page);
       expect(await dataTheme(page)).toBeUndefined();
       expect(await bodyBg(page)).toBe(LIGHT_BG);
-      await expect(visibleOption(page, "system")).toHaveAttribute("aria-checked", "true");
+      await expect(await visibleOption(page, "system")).toHaveAttribute("aria-checked", "true");
     });
 
     test("geen flits: opgeslagen donker staat al vóór hydratie op <html>", async ({ page }) => {

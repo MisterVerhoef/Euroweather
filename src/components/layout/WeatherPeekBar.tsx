@@ -24,6 +24,62 @@ type WeatherPeekBarProps = {
   onExpand?: () => void;
 };
 
+type WeatherPeekStatusBarProps = {
+  /** Chosen place, if any; without a place the prompt text is the label. */
+  placeName?: string | null;
+  /** Short status line, e.g. "Laden…" or "Verwachting niet beschikbaar". */
+  statusLabel: string;
+  onExpand: () => void;
+};
+
+/**
+ * Peek bar for the states without a forecast (no place chosen yet, loading,
+ * or a failed request). Keeps the bottom sheet expandable via a real button
+ * so the details (including errors and the footer) stay reachable on mobile.
+ */
+export function WeatherPeekStatusBar({
+  placeName,
+  statusLabel,
+  onExpand,
+}: WeatherPeekStatusBarProps) {
+  return (
+    <button
+      type="button"
+      onClick={onExpand}
+      className="focus-ring block w-full px-4 py-3 text-left transition-colors active:bg-[var(--background)]/60"
+      aria-label={
+        placeName
+          ? `Weerdetails voor ${placeName} openen`
+          : "Weerdetails openen"
+      }
+      data-testid="weather-peek-bar"
+    >
+      <span className="flex items-center justify-between gap-3">
+        <span className="min-w-0 flex-1">
+          {placeName ? (
+            <>
+              <span className="block truncate text-sm font-semibold leading-tight text-[var(--foreground)]">
+                {placeName}
+              </span>
+              <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">
+                {statusLabel}
+              </span>
+            </>
+          ) : (
+            <span className="block text-sm text-[var(--muted)]">
+              {statusLabel}
+            </span>
+          )}
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[var(--accent)]">
+          <span>Details</span>
+          <IconChevronRight className="h-3.5 w-3.5" />
+        </span>
+      </span>
+    </button>
+  );
+}
+
 const TONE_DOT_CLASS: Record<AdviceTone, string> = {
   positive: "bg-[var(--advice-positive)]",
   neutral: "bg-[var(--muted)]",

@@ -8,7 +8,6 @@ import {
   visibleWeatherScope,
 } from "./helpers/weather-mocks";
 
-const TOP_KEY = "knmi-weer:top-panel-collapsed";
 const RADAR_KEY = "knmi-weer:radar-bar-collapsed";
 
 async function expectTapTarget(locator: Locator) {
@@ -35,7 +34,7 @@ test.describe("collapsible mobile chrome (390 px)", () => {
     test.skip(testInfo.project.name !== "mobile-chrome", "mobile layout only");
   });
 
-  test("starts collapsed: compact top bar + radar mini bar take ≤20% of the screen", async ({
+  test("starts collapsed: compact top bar + smart radar bar take ≤20% of the screen", async ({
     page,
   }) => {
     const geocodeQueries: string[] = [];
@@ -52,21 +51,33 @@ test.describe("collapsible mobile chrome (390 px)", () => {
     await expect(page.getByTestId("top-panel-place")).toHaveText("Amsterdam");
     await expect(page.getByTestId("location-search-input")).toHaveCount(0);
     await expect(page.locator(".map-first-brand__title")).toBeHidden();
-    const topToggle = page.getByTestId("top-panel-toggle");
-    await expect(topToggle).toHaveAttribute("aria-expanded", "false");
-    await expect(topToggle).toHaveAttribute("aria-controls", "map-search-overlay");
-    await expectTapTarget(topToggle);
-    await expectTapTarget(page.getByTestId("top-panel-search"));
+    // Compact bar: search trigger + menu button, both full tap targets; the
+    // action menu stays closed until the menu button is used.
+    const searchTrigger = page.getByTestId("top-panel-search");
+    await expect(searchTrigger).toBeVisible();
+    await expectTapTarget(searchTrigger);
+    const menuToggle = page.getByTestId("mobile-menu-toggle");
+    await expect(menuToggle).toBeVisible();
+    await expect(menuToggle).toHaveAttribute("aria-expanded", "false");
+    await expectTapTarget(menuToggle);
+    await expect(page.getByTestId("mobile-action-menu")).toHaveCount(0);
 
     const chrome = page.getByTestId("rain-radar-chrome");
+    // Smart radar bar: the layers panel is closed, but play, slider and the
+    // clock are always part of the bar.
     await expect(chrome).toHaveAttribute("data-collapsed", "true");
-    await expect(page.getByTestId("rain-radar-slider")).toHaveCount(0);
+    await expect(page.getByTestId("mobile-radar-layers-panel")).toHaveCount(0);
     const radarToggle = page.getByTestId("rain-radar-bar-toggle");
+    await expect(radarToggle).toBeVisible();
     await expect(radarToggle).toHaveAttribute("aria-expanded", "false");
-    await expect(radarToggle).toHaveAttribute("aria-controls", "rain-radar-chrome");
+    await expect(radarToggle).toHaveAttribute(
+      "aria-controls",
+      "rain-radar-mobile-layers",
+    );
     await expectTapTarget(radarToggle);
-    await expectTapTarget(page.getByTestId("rain-radar-mini-play"));
-    await expect(page.getByTestId("rain-radar-mini-clock")).toHaveText(/\d{2}:\d{2}/);
+    await expect(page.getByTestId("rain-radar-play")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-slider")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-clock")).toHaveText(/\d{2}:\d{2}/);
 
     const viewport = page.viewportSize()!;
     const covered = (await heightOf(top)) + (await heightOf(chrome));
@@ -80,45 +91,66 @@ test.describe("collapsible mobile chrome (390 px)", () => {
   test("toggles with the keyboard and remembers the state after reload", async ({ page }) => {
     await openAmsterdamOnMap(page);
 
-    const topToggle = page.getByTestId("top-panel-toggle");
-    await topToggle.focus();
+    // Top bar: the search trigger opens the search field from the keyboard;
+    // the close button folds back to the compact bar. (The old
+    // top-panel-toggle no longer exists.)
+    const searchTrigger = page.getByTestId("top-panel-search");
+    await searchTrigger.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("location-search-input")).toBeVisible();
-    await expect(page.getByTestId("top-panel-toggle")).toHaveAttribute("aria-expanded", "true");
-    expect(await storedFlag(page, TOP_KEY)).toBe("0");
+    await expect(page.getByTestId("mobile-search-close")).toBeVisible();
+    await page.getByTestId("mobile-search-close").click();
+    await expect(page.getByTestId("top-panel-compact")).toBeVisible();
+    await expect(page.getByTestId("location-search-input")).toHaveCount(0);
 
+    // Radar bar: the layers toggle opens the layers panel from the keyboard.
     const radarToggle = page.getByTestId("rain-radar-bar-toggle");
     await radarToggle.focus();
     await page.keyboard.press("Space");
-    await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "false");
-    await expect(page.getByTestId("rain-radar-play")).toBeVisible();
-    await expect(page.getByTestId("rain-radar-bar-toggle")).toHaveAttribute(
-      "aria-expanded",
-      "true",
+    await expect(page.getByTestId("mobile-radar-layers-panel")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute(
+      "data-collapsed",
+      "false",
     );
-    await expectTapTarget(page.getByTestId("rain-radar-bar-toggle"));
+    await expect(radarToggle).toHaveAttribute("aria-expanded", "true");
+    await expectTapTarget(radarToggle);
+    // The radar bar preference (layers open) is still remembered.
     expect(await storedFlag(page, RADAR_KEY)).toBe("0");
 
+    // Note: WeatherApp still derives `searching` from the persisted
+    // knmi-weer:top-panel-collapsed flag, so an explicitly opened search
+    // currently also survives a reload. This test only pins the visible
+    // default: with the search closed, a reload shows the compact bar again.
     await page.reload();
-    await expect(page.getByTestId("location-search-input")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("mobile-radar-layers-panel")).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute(
       "data-collapsed",
       "false",
       { timeout: 15_000 },
     );
+    await expect(page.getByTestId("top-panel-compact")).toBeVisible({
+      timeout: 15_000,
+    });
 
-    // Fold both away again; that survives a reload too.
-    await page.getByTestId("top-panel-toggle").click();
+    // Closing the layers panel works too and survives a reload as well.
     await page.getByTestId("rain-radar-bar-toggle").click();
-    await expect(page.getByTestId("top-panel-compact")).toBeVisible();
-    await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "true");
+    await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute(
+      "data-collapsed",
+      "true",
+    );
+    await expect(page.getByTestId("mobile-radar-layers-panel")).toHaveCount(0);
+    expect(await storedFlag(page, RADAR_KEY)).toBe("1");
     await page.reload();
-    await expect(page.getByTestId("top-panel-compact")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute(
       "data-collapsed",
       "true",
       { timeout: 15_000 },
     );
+    await expect(page.getByTestId("top-panel-compact")).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("search icon opens the search, a new pick folds it back", async ({ page }) => {
@@ -146,9 +178,11 @@ test.describe("collapsible mobile chrome (390 px)", () => {
     await expect(page.getByTestId("top-panel-compact")).toBeVisible();
   });
 
-  test("mini bar play button starts and pauses the animation", async ({ page }) => {
+  test("radar bar play button starts and pauses the animation", async ({ page }) => {
     await openAmsterdamOnMap(page);
-    const play = page.getByTestId("rain-radar-mini-play");
+    // The smart radar bar always shows the play button (the old mini bar with
+    // rain-radar-mini-play is gone); play/pause toggles aria-pressed.
+    const play = page.getByTestId("rain-radar-play");
     const initial = await play.getAttribute("aria-pressed");
     await play.click();
     await expect(play).toHaveAttribute(
