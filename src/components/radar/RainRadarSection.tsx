@@ -57,6 +57,7 @@ import {
 } from "@/lib/clouds/samples";
 import type { CloudSample } from "@/lib/clouds/types";
 import type { WarningView } from "@/lib/warnings/types";
+import { MODEL_GRID_ZOOM_HINT } from "@/lib/model-grid/constants";
 import {
   modelGridHourIndex,
   modelGridSummary,
@@ -300,6 +301,7 @@ export function RainRadarSection({
   const loadedOnceRef = useRef(false);
   /** Selected timeline time, so a times refresh keeps the selection by time. */
   const selectedTimeRef = useRef<string | null>(null);
+  /** Start of the last times fetch attempt, so refresh-if-old throttles retries. */
   const timesFetchedAtMsRef = useRef(0);
   /** Last silent recovery after a rejected frame time (throttles retries). */
   const frameRecoveryAtMsRef = useRef(0);
@@ -564,6 +566,11 @@ export function RainRadarSection({
   }, []);
 
   const fetchTimes = useCallback(async () => {
+    // Stamp the attempt, not the success: a pageshow/focus/visibilitychange
+    // during an in-flight initial fetch must not look "infinitely old" to
+    // refreshIfOld (a never-completed fetch leaves the ref at 0) and fire a
+    // duplicate /api/radar/times request.
+    timesFetchedAtMsRef.current = Date.now();
     setLoadState((previous) =>
       previous.status === "ready" ? previous : { status: "loading" },
     );
@@ -596,7 +603,6 @@ export function RainRadarSection({
       }
 
       const data = body as RadarTimesPayload;
-      timesFetchedAtMsRef.current = Date.now();
       if (data.times.length === 0) {
         setLoadState({ status: "ready", data });
         setPrecipState("empty");
@@ -1378,6 +1384,16 @@ export function RainRadarSection({
                 />
               </div>
             )
+          ) : null}
+          {/* The model zoom hint floats over the map (.model-zoom-hint), as a
+              sibling of the radar bar so the mini-bar variant can reposition
+              it. It must never render inside the bar: a caption appearing
+              there would grow the chrome, change radarChromePx/mapFitPadding
+              and make the map refit (resetting the user's zoom). */}
+          {region === "nl" && modelLayerOn && modelZoomHidden && !hideMapChrome ? (
+            <span className="model-zoom-hint" data-testid="model-zoom-hint">
+              {MODEL_GRID_ZOOM_HINT}
+            </span>
           ) : null}
         </div>
         <div className="map-first-map-surface">{mapNode}</div>

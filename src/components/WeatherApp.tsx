@@ -71,7 +71,7 @@ import {
   type BottomSheetSnap,
 } from "./layout/WeatherBottomSheet";
 import { WeatherDetailsContent } from "./layout/WeatherDetailsContent";
-import { WeatherPeekBar } from "./layout/WeatherPeekBar";
+import { WeatherPeekBar, WeatherPeekStatusBar } from "./layout/WeatherPeekBar";
 import { WeatherSidePanel } from "./layout/WeatherSidePanel";
 import { RainRadarLazy } from "./radar/RainRadarLazy";
 
@@ -693,7 +693,18 @@ export function WeatherApp() {
       location && error && weatherErrorAllowsRetry(error.code)
         ? () => void fetchWeather(location)
         : undefined,
-    onDomainSearchFocus: () => locationSearchRef.current?.focus(),
+    onDomainSearchFocus: () => {
+      if (isDesktopLayout) {
+        locationSearchRef.current?.focus();
+        return;
+      }
+      // Mobiel is het zoekveld na een keuze ingeklapt (compacte balk);
+      // klap het paneel eerst open, dat focust het veld daarna zelf.
+      // Klap ook de sheet in naar peek: uitgeklapt ligt hij over de
+      // zoeksuggesties heen en zijn die niet aan te tikken.
+      setSheetSnap("peek");
+      expandTopPanel(true);
+    },
     warningsStatus: region === "nl" ? warningsStatus : null,
     warnings: region === "nl" ? warnings : [],
     sharedMoment,
@@ -739,6 +750,11 @@ export function WeatherApp() {
         {
           "--weather-chrome-bottom": `${chromeBottomPx}px`,
           "--map-header-bottom": `${headerBottomPx}px`,
+          // Gemeten hoogte van de radarbalk (ResizeObserver in
+          // RainRadarSection): de mobiele model-zoomhint positioneert
+          // zichzelf hierboven, zodat een hoger uitgeklapt paneel de hint
+          // meeschuift in plaats van eronder te verdwijnen.
+          "--radar-chrome-height": `${radarChromePx}px`,
         } as CSSProperties
       }
       data-sheet-snap={sheetSnap}
@@ -955,12 +971,20 @@ export function WeatherApp() {
                 }}
               />
             ) : (
-              <p
-                className="px-4 py-3 text-sm text-[var(--muted)]"
-                data-testid="weather-prompt"
-              >
-                Zoek een plaats of gebruik je locatie om het actuele weer te zien.
-              </p>
+              <WeatherPeekStatusBar
+                placeName={location?.name ?? null}
+                statusLabel={
+                  location
+                    ? error
+                      ? "Verwachting niet beschikbaar"
+                      : "Laden…"
+                    : "Zoek een plaats of gebruik je locatie om het actuele weer te zien."
+                }
+                onExpand={() => {
+                  setSheetSnap("expanded");
+                  window.requestAnimationFrame(() => bumpLayout());
+                }}
+              />
             )
           }
         >

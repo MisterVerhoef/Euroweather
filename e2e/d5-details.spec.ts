@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ensureWeatherDetailsVisible, registerBaselineMocks } from "./helpers/weather-mocks";
+import { ensureMobileActionMenuOpen, ensureWeatherDetailsVisible, registerBaselineMocks } from "./helpers/weather-mocks";
 
 const URL = "/?lat=52.37&lon=4.9&naam=Amsterdam";
 const SHOTS = process.env.D5_SHOTS;
@@ -22,6 +22,9 @@ for (const scheme of ["light", "dark"] as const) {
 
       test("themaknop toont een zichtbare focusring na toetsenbordfocus", async ({ page }) => {
         await open(page, scheme, width);
+        // Mobiel (375 px) zit de theme-toggle in het actiemenu van de compacte
+        // bovenbalk; open dat menu eerst. Desktop is ongewijzigd.
+        await ensureMobileActionMenuOpen(page);
         const toggle = page.locator('[data-testid="theme-toggle"]:visible').first();
         await toggle.scrollIntoViewIfNeeded();
         const option = toggle.locator('[role="radio"][aria-checked="true"]');

@@ -62,9 +62,9 @@ export function formatDurationNl(totalMinutes: number): string {
  */
 export function computeSunSchedule(
   currentTime: string,
-  daily: readonly DailyForecast[],
+  daily: readonly DailyForecast[] | null | undefined,
 ): SunScheduleSummary | null {
-  if (!daily.length) {
+  if (!Array.isArray(daily) || daily.length === 0) {
     return null;
   }
   const currentDate = currentTime.slice(0, 10);

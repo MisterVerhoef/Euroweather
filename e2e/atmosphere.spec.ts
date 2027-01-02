@@ -242,7 +242,11 @@ test.describe("B4: atmosfeer op hoogte", () => {
     const legendToggle = page.getByTestId("rain-radar-legend-toggle");
     if (await legendToggle.isVisible()) {
       await legendToggle.click();
-      await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible();
+      await expect(
+        page
+          .getByTestId("rain-radar-legend")
+          .getByRole("button", { name: "Sluiten", exact: true }),
+      ).toBeVisible();
     }
     // On 390 both legend copies exist in the DOM (the desktop one is
     // CSS-hidden), so scope to the visible element.

@@ -66,9 +66,21 @@ test.describe("mobile radar bar (390 px)", () => {
     await openAmsterdamOnMap(page);
     const targets = await visibleChromeTargets(page);
     const names = targets.map((t) => t.name);
-    expect(names).toEqual(
-      expect.arrayContaining(["Vorige radarbeeld", "Volgende radarbeeld", "Legenda"]),
-    );
+    const width = page.viewportSize()?.width ?? 1280;
+    if (width >= 1024) {
+      // Desktop: de vorige/volgende-stapknoppen zijn deel van de balk.
+      expect(names).toEqual(
+        expect.arrayContaining(["Vorige radarbeeld", "Volgende radarbeeld", "Legenda"]),
+      );
+    } else {
+      // Mobiel zijn de stapknoppen bewust verborgen (radar-step-btn heeft
+      // max-lg:hidden); de enkelregelige tijdbalk stuurt via de slider.
+      // Verwacht daarom de altijd zichtbare bediening: legenda, afspelen/
+      // pauzeren en de laagknoppen — en géén stapknoppen.
+      expect(names).toEqual(expect.arrayContaining(["Legenda"]));
+      expect(names).not.toEqual(expect.arrayContaining(["Vorige radarbeeld"]));
+      expect(names).not.toEqual(expect.arrayContaining(["Volgende radarbeeld"]));
+    }
     expect(names.some((name) => name === "Afspelen" || name === "Pauze")).toBe(true);
     expect(targets.some((t) => t.name.startsWith("✓"))).toBe(true);
     for (const target of targets) {
@@ -119,7 +131,7 @@ test.describe("mobile radar bar (390 px)", () => {
       }
     });
     await openAmsterdamOnMap(page);
-    await page.getByTestId("weather-sheet-expand").click();
+    await page.getByTestId("weather-peek-bar").click();
     await expect(page.locator(".map-first-app")).toHaveAttribute("data-sheet-snap", "expanded");
     await page.waitForTimeout(600);
     await expect(page.getByTestId("rain-radar-chrome")).toBeHidden();

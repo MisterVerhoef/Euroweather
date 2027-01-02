@@ -68,6 +68,50 @@ async function expandRadarBarIfNeeded(page: Page) {
   await expect(cloudsToggle).toBeVisible({ timeout: 10_000 });
 }
 
+/**
+ * Mobiel staan de laagknoppen bewust in het uitklapbare lagenpaneel
+ * (mobile-radar-layers-panel) in plaats van los in de radarbalk. Controleer
+ * dat alle zichtbare laagbediening binnen het paneel én de radarbalk blijft
+ * en tapdoelen van minstens 44×44 heeft.
+ */
+async function expectLayerControlsInsideBar(page: Page) {
+  const chromeBox = await page.getByTestId("rain-radar-chrome").boundingBox();
+  const panelBox = await page.getByTestId("mobile-radar-layers-panel").boundingBox();
+  expect(chromeBox).not.toBeNull();
+  expect(panelBox).not.toBeNull();
+  for (const id of [
+    "model-layer-toggle",
+    "atmosphere-toggle",
+    "clouds-toggle",
+    "clouds-band",
+    "rain-radar-legend-toggle",
+  ]) {
+    const loc = page.getByTestId(id);
+    if ((await loc.count()) === 0 || !(await loc.first().isVisible())) {
+      continue;
+    }
+    const box = await loc.first().boundingBox();
+    expect(box, `${id} is zichtbaar`).not.toBeNull();
+    expect(box!.width, `${id} width`).toBeGreaterThanOrEqual(44);
+    expect(box!.height, `${id} height`).toBeGreaterThanOrEqual(44);
+    expect(box!.x, `${id} links binnen paneel`).toBeGreaterThanOrEqual(panelBox!.x - 0.5);
+    expect(box!.y, `${id} boven binnen paneel`).toBeGreaterThanOrEqual(panelBox!.y - 0.5);
+    expect(box!.x + box!.width, `${id} rechts binnen paneel`).toBeLessThanOrEqual(
+      panelBox!.x + panelBox!.width + 0.5,
+    );
+    expect(box!.y + box!.height, `${id} onder binnen paneel`).toBeLessThanOrEqual(
+      panelBox!.y + panelBox!.height + 0.5,
+    );
+    expect(box!.x, `${id} links binnen balk`).toBeGreaterThanOrEqual(chromeBox!.x - 0.5);
+    expect(box!.x + box!.width, `${id} rechts binnen balk`).toBeLessThanOrEqual(
+      chromeBox!.x + chromeBox!.width + 0.5,
+    );
+    expect(box!.y + box!.height, `${id} onder binnen balk`).toBeLessThanOrEqual(
+      chromeBox!.y + chromeBox!.height + 0.5,
+    );
+  }
+}
+
 test.describe("D1 polish", () => {
   test.describe.configure({ timeout: 60_000 });
 
@@ -119,7 +163,7 @@ test.describe("D1 polish", () => {
     await expect(page.getByTestId("rain-radar-legend-clouds-strip")).toBeVisible();
   });
 
-  test("op 375 blijft de Bewolking-chip rechts in de radarbalk, niet in het midden", async ({
+  test("op 375 staan de laagknoppen in het uitklapbare lagenpaneel, zonder overlap", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile-chrome", "Alleen 375");
@@ -127,11 +171,17 @@ test.describe("D1 polish", () => {
     await openAmsterdamOnMap(page);
     await expandRadarBarIfNeeded(page);
 
-    const chrome = page.getByTestId("rain-radar-chrome");
     const toggle = page.getByTestId("clouds-toggle");
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    // De laagknoppen staan op mobiel bewust niet meer los in de radarbalk,
+    // maar in het uitklapbare lagenpaneel (mobile-radar-layers-panel met
+    // .mobile-radar-layers-toggles, flex-wrap). Op 375 px wrappen de pills
+    // over twee rijen, dus de Bewolking-chip staat niet meer rechts in de
+    // balk. Controleer de nieuwe indeling: binnen paneel en balk, tapdoelen
+    // >= 44×44 en geen overlap.
+    await expect(page.getByTestId("mobile-radar-layers-panel")).toBeVisible();
 
-    // Laag uit: label compleet en geen overlap in de legendrij.
+    // Laag uit: label compleet en geen overlap in het lagenpaneel.
     await expectCloudsLabelComplete(page);
     await expectNoOverlap(page, [
       "rain-radar-legend-toggle",
@@ -139,22 +189,14 @@ test.describe("D1 polish", () => {
       "rain-radar-legend-strip",
       "clouds-toggle",
     ]);
-
-    const before = await Promise.all([chrome.boundingBox(), toggle.boundingBox()]);
-    expect(before[0]).not.toBeNull();
-    expect(before[1]).not.toBeNull();
-    const mid = before[0]!.x + before[0]!.width / 2;
-    expect(before[1]!.x + before[1]!.width / 2, "chip staat in de rechterhelft").toBeGreaterThan(mid);
-    const rightGapBefore = before[0]!.x + before[0]!.width - (before[1]!.x + before[1]!.width);
-    expect(rightGapBefore).toBeGreaterThanOrEqual(-1);
-    expect(rightGapBefore).toBeLessThan(24);
+    await expectLayerControlsInsideBar(page);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("clouds-band")).toBeVisible();
 
     // Laag aan: label compleet (incl. ✓), bewolkingsschaal zichtbaar en
-    // niets overlapt in de legendrij.
+    // niets overlapt in het lagenpaneel.
     await expectCloudsLabelComplete(page);
     await expect(page.getByTestId("rain-radar-legend-clouds-strip")).toBeVisible();
     await expectNoOverlap(page, [
@@ -164,15 +206,7 @@ test.describe("D1 polish", () => {
       "rain-radar-legend-clouds-strip",
       "clouds-toggle",
     ]);
-
-    const after = await Promise.all([chrome.boundingBox(), toggle.boundingBox()]);
-    expect(after[0]).not.toBeNull();
-    expect(after[1]).not.toBeNull();
-    const midAfter = after[0]!.x + after[0]!.width / 2;
-    expect(after[1]!.x + after[1]!.width / 2, "chip blijft in de rechterhelft").toBeGreaterThan(midAfter);
-    const rightGapAfter = after[0]!.x + after[0]!.width - (after[1]!.x + after[1]!.width);
-    expect(rightGapAfter).toBeGreaterThanOrEqual(-1);
-    expect(rightGapAfter).toBeLessThan(24);
+    await expectLayerControlsInsideBar(page);
   });
 
   test("de kolomkop boven neerslag is Neerslag, geen Regen", async ({ page }, testInfo) => {

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type {
   GeoJSONSource as MaplibreGeoJSONSource,
   Map as MaplibreMap,
+  MapLibreEvent,
   MapMouseEvent as MaplibreMouseEvent,
   MapSourceDataEvent,
   Marker as MaplibreMarker,
@@ -687,6 +688,30 @@ function keepMarkerClearOfChrome(
 }
 
 /**
+ * Clear the padding MapLibre stores on the transform (set via jumpTo /
+ * setPadding). cameraForBounds counts that stored padding ON TOP of the
+ * padding passed to it (camera_helper.ts: available = canvas size -
+ * (tr.padding + padding)), so a stale stored padding is double-counted and
+ * can drive the available canvas negative ("Map cannot fit within canvas
+ * with the given bounds, padding, and/or offset."). Callers re-apply the
+ * intended padding afterwards (jumpTo) or fit without stored padding
+ * (fitBounds drops its padding option), so the final framing is unchanged.
+ * No-op when no padding is stored.
+ */
+function clearStoredMapPadding(map: MaplibreMap): void {
+  const stored = map.getPadding();
+  if (
+    stored.top === 0 &&
+    stored.right === 0 &&
+    stored.bottom === 0 &&
+    stored.left === 0
+  ) {
+    return;
+  }
+  map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+}
+
+/**
  * Frame the Netherlands: fit RADAR_MAP_FIT_BOUNDS with the given padding,
  * clamp the zoom to [max(minZoom, fill min zoom), RADAR_MAP_FIT_MAX_ZOOM] on
  * the app scale, keep the centre inside the padded NL max bounds and sync
@@ -711,6 +736,9 @@ function clampViewToNl(
     // or layout change frames NL again.
     return;
   }
+  // Clear any padding stored by an earlier jumpTo first: cameraForBounds
+  // would otherwise count it on top of `pad` (see clearStoredMapPadding).
+  clearStoredMapPadding(map);
   const fit = map.cameraForBounds(VIEW_FIT_BOUNDS_LNG_LAT, {
     padding: { top: pad.top, right: pad.right, bottom: pad.bottom, left: pad.left },
   });
@@ -823,6 +851,15 @@ export function RainRadarMap({
   const markerRef = useRef<MaplibreMarker | null>(null);
   const markerLabelRef = useRef<HTMLElement | null>(null);
   const initialViewAppliedRef = useRef(false);
+  /**
+   * ew2-04: set once the user zooms (gesture, zoom control, keyboard).
+   * Chrome-driven layout changes (layers panel, legend, sheet) must then no
+   * longer refit the map — that reset the user's zoom. Cleared by every
+   * deliberate reframe: the initial view, a new location and a region switch.
+   */
+  const userZoomedRef = useRef(false);
+  /** Last location the map was framed for; a change re-arms reframing. */
+  const lastLocationRef = useRef({ latitude, longitude, placeName });
   const lastLayoutWidthRef = useRef(0);
   const lastLayoutHeightRef = useRef(0);
   const fitPaddingRef = useRef(fitPadding);
@@ -1519,12 +1556,22 @@ export function RainRadarMap({
     });
   }, []);
 
-  const handleZoomStart = useCallback(() => {
-    if (popoverStationRef.current) {
-      closePopover(false);
-    }
-    setHoverTooltip(null);
-  }, [closePopover]);
+  const handleZoomStart = useCallback(
+    (event: MapLibreEvent<MouseEvent | TouchEvent | WheelEvent | undefined>) => {
+      // An originalEvent means the zoom came from the user (gesture, zoom
+      // control, keyboard); programmatic reframes (jumpTo/easeTo/fitBounds)
+      // carry none. After a user zoom, chrome height changes must not refit
+      // the map anymore (ew2-04): that reset the user's zoom.
+      if (event.originalEvent) {
+        userZoomedRef.current = true;
+      }
+      if (popoverStationRef.current) {
+        closePopover(false);
+      }
+      setHoverTooltip(null);
+    },
+    [closePopover],
+  );
 
   const handleMapClick = useCallback(
     (event: MaplibreMouseEvent) => {
@@ -1654,6 +1701,8 @@ export function RainRadarMap({
           );
         }
         initialViewAppliedRef.current = true;
+        // The initial frame is a deliberate reframe: re-arm reframing.
+        userZoomedRef.current = false;
       };
 
       const reportView = () => {
@@ -1751,7 +1800,10 @@ export function RainRadarMap({
         if (widthDelta > RESIZE_REFIT_DELTA || heightDelta > RESIZE_REFIT_DELTA) {
           lastLayoutWidthRef.current = clientWidth;
           lastLayoutHeightRef.current = clientHeight;
-          if (regionRef.current === "nl") {
+          // ew2-04: after a user zoom a layout change must not refit the map
+          // (that reset the zoom); map.resize() above already followed the
+          // new container size. Deliberate reframes clear the flag.
+          if (!userZoomedRef.current && regionRef.current === "nl") {
             clampViewToNl(
               map,
               container,
@@ -1795,6 +1847,7 @@ export function RainRadarMap({
       markerLabelRef.current = null;
       pendingFrameUrlRef.current = null;
       initialViewAppliedRef.current = false;
+      userZoomedRef.current = false;
       stationMarkers.clear();
       stationMarkerEls.clear();
       modelMarkers.clear();
@@ -1832,6 +1885,17 @@ export function RainRadarMap({
     const container = containerRef.current;
     if (!map || !maplibregl) {
       return;
+    }
+    // A new location reframes the map (ew2-04): clear the user-zoom flag so
+    // the layout change that accompanies the pick may frame the map again.
+    const previous = lastLocationRef.current;
+    if (
+      previous.latitude !== latitude ||
+      previous.longitude !== longitude ||
+      previous.placeName !== placeName
+    ) {
+      lastLocationRef.current = { latitude, longitude, placeName };
+      userZoomedRef.current = false;
     }
     if (!placeName) {
       markerRef.current?.remove();
@@ -1955,6 +2019,16 @@ export function RainRadarMap({
         if (mapRef.current !== map) {
           return;
         }
+        // ew2-04: once the user has zoomed, a chrome height change (layers
+        // panel, legend, sheet) must not refit the map — that reset the
+        // user's zoom. Only deliberate reframes clear the flag: the initial
+        // view, a new location and a region switch. The recenter control
+        // only re-centres on the location (easeTo, zoom unchanged) and does
+        // NOT clear the flag, so it keeps working after a user zoom without
+        // re-arming reframing.
+        if (userZoomedRef.current) {
+          return;
+        }
         clampViewToNl(
           map,
           container,
@@ -1973,6 +2047,9 @@ export function RainRadarMap({
     if (!map || !container) {
       return;
     }
+    // A region switch reframes the map below (ew2-04): clear the user-zoom
+    // flag so later chrome changes may frame again until the user zooms anew.
+    userZoomedRef.current = false;
     container.dataset.region = region;
 
     const applyRegionLayers = (): boolean => {
@@ -2009,6 +2086,9 @@ export function RainRadarMap({
         260,
         Math.max(140, Math.round(container.clientHeight * 0.29)),
       );
+      // A NL fit may have stored padding on the transform; cameraForBounds
+      // (inside fitBounds) would count it on top of the EU padding.
+      clearStoredMapPadding(map);
       map.fitBounds(EU_FIT_BOUNDS_LNG_LAT, {
         padding: { top: 76, right: 24, bottom: euBottomPad, left: 24 },
         duration: 450,

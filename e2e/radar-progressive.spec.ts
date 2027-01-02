@@ -50,10 +50,13 @@ test.describe("regenradar: progressief afspelen", () => {
     await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
     await expandRadarBarIfNeeded(page);
     const slider = page.getByTestId("rain-radar-slider");
-    await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
+    // 36 beelden: 12 waarnemingen (-1u t/m nu) + 24 nowcast-stappen (+2u),
+    // zie DESIGN_REDESIGN_EU.md "Korter, doelgerichter radarvenster".
+    await expect(slider).toHaveAttribute("max", "35", { timeout: 15_000 });
+    // Startindex = nowIndex = laatste waarneming ("nu") = index 11.
     await expect(page.getByTestId("rain-radar-controls")).toHaveAttribute(
       "data-initial-index",
-      "23",
+      "11",
     );
 
     await expect(page.getByTestId("rain-radar-play")).toHaveAttribute("aria-pressed", "true", {
@@ -95,11 +98,13 @@ test.describe("regenradar: progressief afspelen", () => {
     await expandRadarBarIfNeeded(page);
 
     const slider = page.getByTestId("rain-radar-slider");
-    await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
-    await expect(slider).toHaveValue("17", { timeout: 10_000 });
+    await expect(slider).toHaveAttribute("max", "35", { timeout: 15_000 });
+    // De gedeelde tijd is times[length - 7] = waarneming op index 5
+    // (12 waarnemingen, dus 30 min voor "nu").
+    await expect(slider).toHaveValue("5", { timeout: 10_000 });
     await expect(page.getByTestId("rain-radar-play")).toHaveAttribute("aria-pressed", "false");
     await page.waitForTimeout(1200);
-    await expect(slider).toHaveValue("17");
+    await expect(slider).toHaveValue("5");
     await expect(page.getByTestId("rain-radar-play")).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -111,7 +116,7 @@ test.describe("regenradar: progressief afspelen", () => {
     await expandRadarBarIfNeeded(page);
 
     const slider = page.getByTestId("rain-radar-slider");
-    await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
+    await expect(slider).toHaveAttribute("max", "35", { timeout: 15_000 });
     const play = page.getByTestId("rain-radar-play");
     await expect(play).toHaveAttribute("aria-pressed", "false");
     await expect(play).toBeDisabled();

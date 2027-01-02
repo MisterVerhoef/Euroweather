@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  ensureWeatherDetailsVisible,
   mockForecast,
   openAmsterdamOnMap,
   registerBaselineMocks,
@@ -64,13 +65,13 @@ test.describe("C1 polish", () => {
       timeout: 45_000,
     });
     const card = page.getByTestId("current-weather-card");
-    // Desktop: side panel; mobile: expand the sheet if needed.
+    // Desktop: zijpaneel; mobiel zit de kaart in de ingeklapte sheet. Open
+    // die via de peek-balk (weather-peek-bar) — de oude knop "Meer weer"
+    // bestaat niet meer.
     if (!(await card.isVisible())) {
-      const more = page.getByRole("button", { name: /Meer weer/i });
-      if (await more.isVisible()) {
-        await more.click();
-      }
+      await ensureWeatherDetailsVisible(page);
     }
+    await expect(card).toBeVisible();
     await expect(card).toContainText("Windstil");
     await expect(card).not.toContainText(/Bft 0/);
     await expect(card).not.toContainText(/· (N|NO|O|ZO|Z|ZW|W|NW)\b/);
@@ -163,7 +164,11 @@ test.describe("C1 polish", () => {
     await openAmsterdamOnMap(page);
     await expandRadarBarIfNeeded(page);
     await page.getByTestId("rain-radar-legend-toggle").click();
-    await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible();
+    await expect(
+      page
+        .getByTestId("rain-radar-legend")
+        .getByRole("button", { name: "Sluiten", exact: true }),
+    ).toBeVisible();
     const marker = page.locator(".radar-marker-dot");
     await expect(marker).toBeVisible();
     const markerBox = await marker.boundingBox();

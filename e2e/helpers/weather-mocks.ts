@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 import { MODEL_GRID_PAST_HOURS } from "../../src/lib/model-grid/constants";
 import noordHollandArea from "../fixtures/noord-holland-area.json";
@@ -957,6 +957,24 @@ export function visibleWeatherScope(page: Page) {
   return page.getByTestId("weather-bottom-sheet");
 }
 
+/**
+ * Latere dagen staan standaard ingeklapt achter "Toon alle N dagen"
+ * (forecast-days-toggle; standaard 5 dagen zichtbaar). Klap de lijst uit als
+ * de toggle er staat en nog dicht is, zodat ook de latere dagrijen zichtbaar
+ * zijn. No-op als alle dagen al getoond worden.
+ */
+export async function expandCollapsedForecastDays(scope: Locator) {
+  const toggle = scope.getByTestId("forecast-days-toggle");
+  if (
+    (await toggle.count()) > 0 &&
+    (await toggle.isVisible()) &&
+    (await toggle.getAttribute("aria-expanded")) === "false"
+  ) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
+}
+
 export async function ensureWeatherDetailsVisible(page: Page) {
   const viewport = page.viewportSize();
   const width = viewport?.width ?? 1280;
@@ -968,7 +986,35 @@ export async function ensureWeatherDetailsVisible(page: Page) {
   await sheet.waitFor({ state: "visible" });
   const snap = await sheet.getAttribute("data-sheet-snap");
   if (snap !== "expanded") {
-    await sheet.getByTestId("weather-sheet-expand").click();
+    // In peek-stand opent de sheet via de peek-balk; de "Kaart"-knop
+    // (weather-sheet-expand) bestaat pas als de sheet al uitgeklapt is.
+    await page.getByTestId("weather-peek-bar").click();
     await expect(sheet).toHaveAttribute("data-sheet-snap", "expanded");
+  }
+}
+
+/**
+ * Mobiel (viewport < 1024) zit de theme-toggle in het actiemenu van de
+ * compacte bovenbalk. Zorg dat dat menu open staat: sluit eerst een eventueel
+ * open zoekveld (zoeken is een tijdelijke modus) en open daarna het menu via
+ * de menuknop. Op desktop is dit een no-op; daar zit de toggle in het
+ * zijpaneel en blijft alles ongewijzigd.
+ */
+export async function ensureMobileActionMenuOpen(page: Page) {
+  const width = page.viewportSize()?.width ?? 1280;
+  if (width >= 1024) {
+    return;
+  }
+  const searchClose = page.getByTestId("mobile-search-close");
+  if (await searchClose.isVisible()) {
+    await searchClose.click();
+    await expect(page.getByTestId("top-panel-compact")).toBeVisible();
+  }
+  const menu = page.getByTestId("mobile-action-menu");
+  if (!(await menu.isVisible())) {
+    const menuToggle = page.getByTestId("mobile-menu-toggle");
+    await expect(menuToggle).toBeVisible();
+    await menuToggle.click();
+    await expect(menu).toBeVisible();
   }
 }

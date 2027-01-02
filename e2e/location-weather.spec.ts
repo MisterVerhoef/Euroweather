@@ -159,6 +159,12 @@ test.describe("location search and current weather", () => {
     });
     await expect(page.getByTestId("location-suggestions")).toHaveCount(0);
 
+    // Mobiel klapt na een keuze het zoekveld weg (compacte balk); open het
+    // dan eerst via de zoekknop, alleen als het veld niet zichtbaar is.
+    if (!(await input.isVisible())) {
+      await page.getByTestId("top-panel-search").click();
+      await expect(input).toBeVisible();
+    }
     await input.fill("Amsterd");
     await expect(page.getByTestId("location-suggestions")).toBeVisible();
   });
