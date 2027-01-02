@@ -750,6 +750,11 @@ export function WeatherApp() {
         {
           "--weather-chrome-bottom": `${chromeBottomPx}px`,
           "--map-header-bottom": `${headerBottomPx}px`,
+          // Gemeten hoogte van de radarbalk (ResizeObserver in
+          // RainRadarSection): de mobiele model-zoomhint positioneert
+          // zichzelf hierboven, zodat een hoger uitgeklapt paneel de hint
+          // meeschuift in plaats van eronder te verdwijnen.
+          "--radar-chrome-height": `${radarChromePx}px`,
         } as CSSProperties
       }
       data-sheet-snap={sheetSnap}

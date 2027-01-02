@@ -2085,8 +2085,10 @@ body {
 /* "Zoom uit voor het modelraster": floats over the map, never in the bar.
    Desktop: top, left of the MapLibre zoom control column (top-right,
    0.75rem + 29px wide); the search card is top-left. Mobile: just above the
-   radar bar. pointer-events: none so the pill never intercepts clicks meant
-   for the map or the zoom buttons. */
+   radar bar, positioned from the bar's measured height
+   (--radar-chrome-height, set by WeatherApp) so a taller expanded panel
+   pushes the hint up instead of covering it. pointer-events: none so the
+   pill never intercepts clicks meant for the map or the zoom buttons. */
 .model-zoom-hint {
   position: absolute;
   top: 0.75rem;
@@ -2109,7 +2111,15 @@ body {
     right: auto;
     left: 50%;
     transform: translateX(-50%);
-    bottom: calc(var(--weather-chrome-bottom, 7rem) + 10.25rem);
+    /* Same bottom offset as the mobile radar bar
+       (.rain-radar-chrome-overlay--mobile-slim) plus its measured height
+       plus a fixed gap: the hint always floats >= 8 px above the bar top,
+       however tall the expanded panel gets. The hint stays a sibling of
+       the bar, so it never changes the bar height (and with it the map fit
+       padding — that caused a zoom reset before). */
+    bottom: calc(
+      var(--weather-chrome-bottom, 7.5rem) + 0.5rem + var(--radar-chrome-height, 6rem) + 0.625rem
+    );
   }
 }
 
@@ -2182,10 +2192,6 @@ body {
     gap: 0.4rem;
     padding: 0.35rem;
     max-height: none;
-  }
-
-  .rain-radar-chrome-overlay--mini ~ .model-zoom-hint {
-    bottom: calc(var(--weather-chrome-bottom, 7rem) + 4.25rem);
   }
 }
 
