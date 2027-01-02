@@ -334,7 +334,14 @@ test.describe("map-first layout @mobile", () => {
 });
 
 test.describe("map-first mobile peek 375x667", () => {
-  test.use({ viewport: { width: 375, height: 667 } });
+  // Meet de echte mobiele standaard: niets opgeslagen, dus bovenpaneel en
+  // radarbalk starten ingeklapt (zelfde reset als e2e/mobile-collapse.spec.ts).
+  // De globale expandedChromeStorageState klapt beide panelen juist uit en
+  // bedekt daarmee de kaartstrip die deze test meet.
+  test.use({
+    viewport: { width: 375, height: 667 },
+    storageState: { cookies: [], origins: [] },
+  });
 
   test.beforeEach(({ }, testInfo) => {
     test.skip(
