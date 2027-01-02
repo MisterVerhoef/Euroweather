@@ -2083,12 +2083,14 @@ body {
 }
 
 /* "Zoom uit voor het modelraster": floats over the map, never in the bar.
-   Desktop: top-right (the search card is top-left); mobile: just above the
-   radar bar. */
+   Desktop: top, left of the MapLibre zoom control column (top-right,
+   0.75rem + 29px wide); the search card is top-left. Mobile: just above the
+   radar bar. pointer-events: none so the pill never intercepts clicks meant
+   for the map or the zoom buttons. */
 .model-zoom-hint {
   position: absolute;
   top: 0.75rem;
-  right: 0.75rem;
+  right: 4rem;
   padding: 0.3rem 0.7rem;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -2098,6 +2100,7 @@ body {
   font-weight: 500;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
   white-space: nowrap;
+  pointer-events: none;
 }
 
 @media (max-width: 1023px) {

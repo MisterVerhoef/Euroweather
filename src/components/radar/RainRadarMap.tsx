@@ -687,6 +687,30 @@ function keepMarkerClearOfChrome(
 }
 
 /**
+ * Clear the padding MapLibre stores on the transform (set via jumpTo /
+ * setPadding). cameraForBounds counts that stored padding ON TOP of the
+ * padding passed to it (camera_helper.ts: available = canvas size -
+ * (tr.padding + padding)), so a stale stored padding is double-counted and
+ * can drive the available canvas negative ("Map cannot fit within canvas
+ * with the given bounds, padding, and/or offset."). Callers re-apply the
+ * intended padding afterwards (jumpTo) or fit without stored padding
+ * (fitBounds drops its padding option), so the final framing is unchanged.
+ * No-op when no padding is stored.
+ */
+function clearStoredMapPadding(map: MaplibreMap): void {
+  const stored = map.getPadding();
+  if (
+    stored.top === 0 &&
+    stored.right === 0 &&
+    stored.bottom === 0 &&
+    stored.left === 0
+  ) {
+    return;
+  }
+  map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+}
+
+/**
  * Frame the Netherlands: fit RADAR_MAP_FIT_BOUNDS with the given padding,
  * clamp the zoom to [max(minZoom, fill min zoom), RADAR_MAP_FIT_MAX_ZOOM] on
  * the app scale, keep the centre inside the padded NL max bounds and sync
@@ -711,6 +735,9 @@ function clampViewToNl(
     // or layout change frames NL again.
     return;
   }
+  // Clear any padding stored by an earlier jumpTo first: cameraForBounds
+  // would otherwise count it on top of `pad` (see clearStoredMapPadding).
+  clearStoredMapPadding(map);
   const fit = map.cameraForBounds(VIEW_FIT_BOUNDS_LNG_LAT, {
     padding: { top: pad.top, right: pad.right, bottom: pad.bottom, left: pad.left },
   });
@@ -2009,6 +2036,9 @@ export function RainRadarMap({
         260,
         Math.max(140, Math.round(container.clientHeight * 0.29)),
       );
+      // A NL fit may have stored padding on the transform; cameraForBounds
+      // (inside fitBounds) would count it on top of the EU padding.
+      clearStoredMapPadding(map);
       map.fitBounds(EU_FIT_BOUNDS_LNG_LAT, {
         padding: { top: 76, right: 24, bottom: euBottomPad, left: 24 },
         duration: 450,

@@ -57,6 +57,7 @@ import {
 } from "@/lib/clouds/samples";
 import type { CloudSample } from "@/lib/clouds/types";
 import type { WarningView } from "@/lib/warnings/types";
+import { MODEL_GRID_ZOOM_HINT } from "@/lib/model-grid/constants";
 import {
   modelGridHourIndex,
   modelGridSummary,
@@ -1378,6 +1379,16 @@ export function RainRadarSection({
                 />
               </div>
             )
+          ) : null}
+          {/* The model zoom hint floats over the map (.model-zoom-hint), as a
+              sibling of the radar bar so the mini-bar variant can reposition
+              it. It must never render inside the bar: a caption appearing
+              there would grow the chrome, change radarChromePx/mapFitPadding
+              and make the map refit (resetting the user's zoom). */}
+          {region === "nl" && modelLayerOn && modelZoomHidden && !hideMapChrome ? (
+            <span className="model-zoom-hint" data-testid="model-zoom-hint">
+              {MODEL_GRID_ZOOM_HINT}
+            </span>
           ) : null}
         </div>
         <div className="map-first-map-surface">{mapNode}</div>

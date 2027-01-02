@@ -43,7 +43,11 @@ export function ModelLayerToggle({
       label={MODEL_GRID_LABEL}
       hour={hour}
       caption={
-        on && status === "ready" && zoomHidden ? (
+        // In map-first mode the zoom hint is rendered as a floating pill over
+        // the map (by RainRadarSection, class .model-zoom-hint), never as a
+        // caption inside the bar: a caption that appears/disappears would
+        // change the chrome height and with it the map fit padding.
+        on && status === "ready" && zoomHidden && !mapFirst ? (
           <span data-testid="model-zoom-hint">{captionText}</span>
         ) : (
           captionText
@@ -56,7 +60,10 @@ export function ModelLayerToggle({
       buttonTestId="model-layer-toggle"
       labelTestId="model-layer-toggle-label"
       captionTestId="model-layer-caption"
-      captionClassName={mapFirst && !zoomHidden ? "max-lg:hidden" : ""}
+      // Map-first: the caption never joins the bar on mobile (max-lg:hidden),
+      // and while zoomHidden it stays out of the bar on every viewport — the
+      // floating pill carries the hint — so the chrome height cannot jump.
+      captionClassName={mapFirst ? (zoomHidden ? "hidden" : "max-lg:hidden") : ""}
       leadingVisual={
         <span className="model-layer-swatch" aria-hidden>
           7°
