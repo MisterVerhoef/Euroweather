@@ -301,6 +301,7 @@ export function RainRadarSection({
   const loadedOnceRef = useRef(false);
   /** Selected timeline time, so a times refresh keeps the selection by time. */
   const selectedTimeRef = useRef<string | null>(null);
+  /** Start of the last times fetch attempt, so refresh-if-old throttles retries. */
   const timesFetchedAtMsRef = useRef(0);
   /** Last silent recovery after a rejected frame time (throttles retries). */
   const frameRecoveryAtMsRef = useRef(0);
@@ -565,6 +566,11 @@ export function RainRadarSection({
   }, []);
 
   const fetchTimes = useCallback(async () => {
+    // Stamp the attempt, not the success: a pageshow/focus/visibilitychange
+    // during an in-flight initial fetch must not look "infinitely old" to
+    // refreshIfOld (a never-completed fetch leaves the ref at 0) and fire a
+    // duplicate /api/radar/times request.
+    timesFetchedAtMsRef.current = Date.now();
     setLoadState((previous) =>
       previous.status === "ready" ? previous : { status: "loading" },
     );
@@ -597,7 +603,6 @@ export function RainRadarSection({
       }
 
       const data = body as RadarTimesPayload;
-      timesFetchedAtMsRef.current = Date.now();
       if (data.times.length === 0) {
         setLoadState({ status: "ready", data });
         setPrecipState("empty");
