@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   ensureWeatherDetailsVisible,
+  expandCollapsedForecastDays,
   mockForecast,
   openAmsterdamOnMap,
   visibleWeatherScope,
@@ -44,6 +45,9 @@ test.describe("C3 doorlopende verwachting (knmi_seamless)", () => {
     await expect(firstRow).toContainText("Bft");
     await expect(firstRow).toContainText("mm");
 
+    // Latere dagen staan standaard ingeklapt (5 zichtbaar); klap ze uit voor
+    // de laatste dagrij.
+    await expandCollapsedForecastDays(scope);
     const lastDay = mockForecast.daily[mockForecast.daily.length - 1];
     await expect(scope.getByTestId(`forecast-day-row-${lastDay!.date}`)).toBeVisible();
 

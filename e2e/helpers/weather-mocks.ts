@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 import { MODEL_GRID_PAST_HOURS } from "../../src/lib/model-grid/constants";
 import noordHollandArea from "../fixtures/noord-holland-area.json";
@@ -955,6 +955,24 @@ export function visibleWeatherScope(page: Page) {
     return page.getByTestId("weather-side-panel");
   }
   return page.getByTestId("weather-bottom-sheet");
+}
+
+/**
+ * Latere dagen staan standaard ingeklapt achter "Toon alle N dagen"
+ * (forecast-days-toggle; standaard 5 dagen zichtbaar). Klap de lijst uit als
+ * de toggle er staat en nog dicht is, zodat ook de latere dagrijen zichtbaar
+ * zijn. No-op als alle dagen al getoond worden.
+ */
+export async function expandCollapsedForecastDays(scope: Locator) {
+  const toggle = scope.getByTestId("forecast-days-toggle");
+  if (
+    (await toggle.count()) > 0 &&
+    (await toggle.isVisible()) &&
+    (await toggle.getAttribute("aria-expanded")) === "false"
+  ) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
 }
 
 export async function ensureWeatherDetailsVisible(page: Page) {

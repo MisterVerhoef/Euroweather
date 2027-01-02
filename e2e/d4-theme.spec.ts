@@ -10,7 +10,9 @@ import {
 const KEY = "knmi-weer:theme";
 const URL = "/?lat=52.37&lon=4.9&naam=Amsterdam";
 
-const DARK_BG = "rgb(15, 20, 25)";
+// Donkere achtergrond is #0b1220 (--background in src/app/globals.css,
+// zie DESIGN_REDESIGN_EU.md "Dag- en nachtmodus").
+const DARK_BG = "rgb(11, 18, 32)";
 const LIGHT_BG = "rgb(244, 246, 248)";
 
 async function bodyBg(page: Page) {

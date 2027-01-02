@@ -248,7 +248,55 @@ test.describe("wind in Beaufort", () => {
     await ensureWeatherDetailsVisible(page);
     const card = page.getByTestId("current-weather-card");
     await expect(card).toContainText(/Bft \d+ \((windstil|zwak|matig|vrij krachtig|krachtig|hard|stormachtig|storm|zware storm|zeer zware storm|orkaan)\)/);
-    await expect(page.locator("body")).not.toContainText("km/u");
+
+    // Regel: wind wordt altijd in Beaufort getoond. km/u mag alleen als
+    // aanvulling direct bij een Bft-waarde voorkomen — bewust zo in de
+    // windroos en de windsector-statistieken ("Bft 3 (19 km/u)", daar
+    // verwachten de unit tests km/u). De current-weather-card en de
+    // uur-/dagrijen van de verwachting bevatten daarom geen km/u.
+    await expect(card).not.toContainText("km/u");
+    const scope = visibleWeatherScope(page);
+    // De forecast-tabel (alle uur- en dagrijen) bevat geen km/u; de
+    // sector-statistieken met km/u staan bewust buiten de tabel.
+    await expect(scope.getByTestId("forecast-table")).not.toContainText("km/u");
+
+    // Elke "km/u" op de pagina moet in de windroos-/sectorcontext staan
+    // ([data-testid^=wind-rose] of forecast-wind-sector-stats), met "Bft" in
+    // hetzelfde element of de directe ouder.
+    const violations = await page.evaluate(() => {
+      const bad: string[] = [];
+      for (const el of Array.from(document.querySelectorAll("body *"))) {
+        if (["SCRIPT", "STYLE", "NOSCRIPT"].includes(el.tagName)) {
+          continue;
+        }
+        const text = el.textContent ?? "";
+        if (!text.includes("km/u")) {
+          continue;
+        }
+        // Alleen binnenste elementen beoordelen (een voorouder met een
+        // km/u-kind wordt via dat kind al gecontroleerd).
+        const childHasKmh = Array.from(el.children).some((child) =>
+          (child.textContent ?? "").includes("km/u"),
+        );
+        if (childHasKmh) {
+          continue;
+        }
+        const inWindContext = el.closest(
+          '[data-testid^="wind-rose"], [data-testid="forecast-wind-sector-stats"]',
+        );
+        const bftNearby =
+          text.includes("Bft") ||
+          (el.parentElement?.textContent ?? "").includes("Bft");
+        if (!inWindContext || !bftNearby) {
+          bad.push(
+            `${el.tagName}.${el.getAttribute("class") ?? ""} "${text.trim().slice(0, 80)}" ` +
+              `(windcontext: ${Boolean(inWindContext)}, Bft nabij: ${bftNearby})`,
+          );
+        }
+      }
+      return bad;
+    });
+    expect(violations).toEqual([]);
   });
 });
 

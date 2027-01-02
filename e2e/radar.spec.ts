@@ -161,7 +161,17 @@ test.describe("regenradar", () => {
     }
     await slider.fill("11");
     await expect(slider).toHaveValue("11");
-    await page.getByRole("button", { name: "Volgende radarbeeld" }).click();
+    const next = page.getByRole("button", { name: "Volgende radarbeeld" });
+    if (await next.isVisible()) {
+      await next.click();
+    } else {
+      // Mobiel zijn de vorige/volgende-knoppen bewust verborgen
+      // (radar-step-btn heeft max-lg:hidden); de enkelregelige tijdbalk
+      // stuurt via de slider. ArrowRight zet de slider één stap verder en
+      // roept dezelfde onIndexChange aan als de knop.
+      await slider.focus();
+      await page.keyboard.press("ArrowRight");
+    }
     await expect(slider).toHaveValue("12");
     await expect(page.getByTestId("rain-radar-controls")).toHaveAttribute(
       "data-phase",

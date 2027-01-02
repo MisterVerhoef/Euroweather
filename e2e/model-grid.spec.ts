@@ -102,7 +102,7 @@ test.describe("Verwachting (model) layer", () => {
     await expect
       .poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor))
       .not.toBe(offBackground);
-    await expect(toggle.locator(".model-layer-toggle__check")).toBeVisible();
+    await expect(toggle.locator(".map-layer-toggle__check")).toBeVisible();
     // The model hour sits in the pill itself (desktop and mobile).
     // innerText = only the rendered (desktop or mobile) variant.
     await expect
@@ -157,7 +157,8 @@ test.describe("Verwachting (model) layer", () => {
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
     // Compact translucent theme pill with theme text — not a solid station chip.
-    await expect(label).toHaveCSS("color", "rgb(26, 35, 50)");
+    // Labelkleur volgt var(--foreground): #0f172a in licht modus.
+    await expect(label).toHaveCSS("color", "rgb(15, 23, 42)");
     await expect(label).toHaveCSS("font-style", "italic");
     await expect(label).toHaveCSS("border-top-style", "none");
     await expect(label).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.85)");
@@ -202,10 +203,12 @@ test.describe("Verwachting (model) layer", () => {
     const zoomIn = page.locator(".maplibregl-ctrl-zoom-in");
     const appZoom = async () => Number(await map.getAttribute("data-map-zoom"));
     // Click until MapLibre disables zoom-in (it does so once the animation at
-    // maxZoom ends); tolerant of slow CI animations.
+    // maxZoom ends); tolerant of slow CI animations. The click gets a generous
+    // timeout: on mobile Playwright waits for scheduled navigations, which can
+    // take over a second per click.
     await expect(async () => {
       if (!(await zoomIn.isDisabled())) {
-        await zoomIn.click({ timeout: 1_000 }).catch(() => {});
+        await zoomIn.click({ timeout: 5_000 }).catch(() => {});
       }
       await expect(zoomIn).toBeDisabled({ timeout: 1_500 });
     }).toPass({ timeout: 40_000 });

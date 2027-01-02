@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   ensureWeatherDetailsVisible,
+  expandCollapsedForecastDays,
   mockForecast,
   mockForecastWithoutEnsemble,
   openAmsterdamOnMap,
@@ -73,6 +74,9 @@ test.describe("C4 ensemble-spreiding", () => {
     const rawSpread = mockForecast.ensemble.days.find((day) => day.date === wettest!.date);
     expect(rawSpread?.precipitationHigh).toBeLessThan(4.8);
 
+    // De natste dag valt buiten de standaard 5 zichtbare dagen; klap de
+    // daglijst eerst uit via "Toon alle N dagen".
+    await expandCollapsedForecastDays(scope);
     const spreadText = scope.getByTestId(`forecast-day-spread-text-${wettest!.date}`);
     await spreadText.scrollIntoViewIfNeeded();
     await expect(spreadText).toContainText("4,8 mm");

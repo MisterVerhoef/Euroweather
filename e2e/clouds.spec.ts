@@ -224,7 +224,7 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await expect(page.getByTestId("clouds-legend")).toHaveCount(0);
   });
 
-  test("mobile 375: bewolking on + atmosfeer off — één rij, geen selects van uitgeschakelde lagen, legenda laat Amsterdam zien", async ({
+  test("mobile 375: bewolking on + atmosfeer off — lagenpaneel zonder overlap, geen selects van uitgeschakelde lagen, legenda laat Amsterdam zien", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
@@ -268,17 +268,21 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await bandSelect.selectOption("low");
     await expect(bandSelect).toHaveValue("low");
 
-    // Beide pills delen één rij in de radarbalk, met 44×44 tap targets.
+    // De laagknoppen staan op mobiel bewust in het uitklapbare lagenpaneel
+    // (mobile-radar-layers-panel, .mobile-radar-layers-toggles met flex-wrap)
+    // in plaats van los in één rij in de radarbalk; op 375 px wrappen de pills
+    // over twee rijen. Controleer de nieuwe indeling: geen overlap, tapdoelen
+    // >= 44×44 en alles binnen het paneel én de radarbalk.
     const atmosphereBox = await atmosphereToggle.boundingBox();
     const cloudsBox = await cloudsToggle.boundingBox();
     const bandBox = await bandSelect.boundingBox();
+    const barBox = await page.getByTestId("rain-radar-chrome").boundingBox();
+    const panelBox = await page.getByTestId("mobile-radar-layers-panel").boundingBox();
     expect(atmosphereBox).not.toBeNull();
     expect(cloudsBox).not.toBeNull();
     expect(bandBox).not.toBeNull();
-    const shareRow =
-      atmosphereBox!.y < cloudsBox!.y + cloudsBox!.height &&
-      cloudsBox!.y < atmosphereBox!.y + atmosphereBox!.height;
-    expect(shareRow, "atmosfeer- en bewolkingspill staan op één rij").toBe(true);
+    expect(barBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
     for (const [name, box] of [
       ["atmosphere-toggle", atmosphereBox],
       ["clouds-toggle", cloudsBox],
@@ -286,6 +290,35 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     ] as const) {
       expect(box!.width, `${name} width`).toBeGreaterThanOrEqual(44);
       expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+      expect(box!.x, `${name} links binnen paneel`).toBeGreaterThanOrEqual(panelBox!.x - 0.5);
+      expect(box!.y, `${name} boven binnen paneel`).toBeGreaterThanOrEqual(panelBox!.y - 0.5);
+      expect(box!.x + box!.width, `${name} rechts binnen paneel`).toBeLessThanOrEqual(
+        panelBox!.x + panelBox!.width + 0.5,
+      );
+      expect(box!.y + box!.height, `${name} onder binnen paneel`).toBeLessThanOrEqual(
+        panelBox!.y + panelBox!.height + 0.5,
+      );
+      expect(box!.x, `${name} links binnen balk`).toBeGreaterThanOrEqual(barBox!.x - 0.5);
+      expect(box!.x + box!.width, `${name} rechts binnen balk`).toBeLessThanOrEqual(
+        barBox!.x + barBox!.width + 0.5,
+      );
+      expect(box!.y + box!.height, `${name} onder binnen balk`).toBeLessThanOrEqual(
+        barBox!.y + barBox!.height + 0.5,
+      );
+    }
+    // Geen overlap tussen de drie bedieningselementen (0-1 px raken mag).
+    const controlBoxes = [atmosphereBox!, cloudsBox!, bandBox!];
+    for (let i = 0; i < controlBoxes.length; i++) {
+      for (let j = i + 1; j < controlBoxes.length; j++) {
+        const a = controlBoxes[i]!;
+        const b = controlBoxes[j]!;
+        const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+        const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+        expect(
+          overlapX <= 1 || overlapY <= 1,
+          `laagbediening ${i} overlapt ${j} (overlap ${overlapX.toFixed(1)}x${overlapY.toFixed(1)}px)`,
+        ).toBe(true);
+      }
     }
 
     // Legenda open: de zoekkaart (Amsterdam) blijft zichtbaar en de balk
