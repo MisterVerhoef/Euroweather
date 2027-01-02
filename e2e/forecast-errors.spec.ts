@@ -272,6 +272,139 @@ test.describe("48h forecast and errors", () => {
     ).toHaveCount(0);
   });
 
+  test("out_of_domain search keeps suggestions above the sheet on mobile (ew2-01)", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "mobile-chrome",
+      "Pass-criterium geldt op 390x844 (project mobile-chrome)",
+    );
+
+    await page.route("**/api/weather?*", async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "out_of_domain", message: "out" },
+        }),
+      });
+    });
+
+    const amsterdamSuggestion = {
+      id: "wpl-ams",
+      label: "Amsterdam, Amsterdam, Noord-Holland",
+      name: "Amsterdam",
+      subtitle: "Woonplaats · Noord-Holland",
+      type: "woonplaats",
+    };
+
+    await page.route("**/api/locations?q=*", async (route) => {
+      const q = (
+        new URL(route.request().url()).searchParams.get("q") ?? ""
+      ).toLowerCase();
+      const results = q.startsWith("amst")
+        ? [amsterdamSuggestion]
+        : [utrechtSuggestion];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ results }),
+      });
+    });
+
+    await page.route("**/api/locations?id=*", async (route) => {
+      const id = new URL(route.request().url()).searchParams.get("id");
+      const location =
+        id === "wpl-ams"
+          ? {
+              id: "wpl-ams",
+              name: "Amsterdam",
+              label: amsterdamSuggestion.label,
+              latitude: 52.37,
+              longitude: 4.9,
+            }
+          : {
+              id: "wpl-utr",
+              name: "Utrecht",
+              label: utrechtSuggestion.label,
+              latitude: 52.09,
+              longitude: 5.12,
+            };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ location }),
+      });
+    });
+
+    await page.goto("/");
+    const input = page.getByTestId("location-search-input");
+    await input.fill("Utre");
+    await page.getByRole("option").first().click();
+
+    // Klap de sheet uit via de peek-balk zodat de out_of_domain-melding met
+    // de zoekknop in de sheet zichtbaar wordt.
+    const sheet = page.getByTestId("weather-bottom-sheet");
+    await page.getByTestId("weather-peek-bar").click();
+    await expect(sheet).toHaveAttribute("data-sheet-snap", "expanded");
+    await expect(page.getByTestId("weather-domain-alert")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page
+      .getByRole("button", { name: "Zoek een plaats in Nederland" })
+      .click();
+
+    // De sheet klapt in naar peek en het zoekveld krijgt focus.
+    await expect(sheet).toHaveAttribute("data-sheet-snap", "peek");
+    await expect(input).toBeFocused();
+
+    await input.fill("Amst");
+    await expect(page.getByTestId("location-suggestions")).toBeVisible();
+
+    // Pass-criterium ew2-01: elke zichtbare suggestie staat helemaal boven
+    // de sheet en een hit-test (elementFromPoint op het midden) raakt de
+    // suggestie zelf.
+    const seen = await page.evaluate(() => {
+      const sheetEl = document.querySelector(
+        '[data-testid="weather-bottom-sheet"]',
+      );
+      const sheetTop = sheetEl?.getBoundingClientRect().top ?? 0;
+      return [
+        ...document.querySelectorAll(
+          '[data-testid="location-suggestions"] [role="option"]',
+        ),
+      ].map((item) => {
+        const rect = item.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+        );
+        return {
+          name: (item.textContent ?? "").trim(),
+          bottom: rect.bottom,
+          sheetTop,
+          hitInside: hit ? item.contains(hit) : false,
+        };
+      });
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    for (const suggestion of seen) {
+      expect(
+        suggestion.bottom,
+        `${suggestion.name} ligt helemaal boven de sheet`,
+      ).toBeLessThanOrEqual(suggestion.sheetTop);
+      expect(
+        suggestion.hitInside,
+        `${suggestion.name} hit-test raakt de suggestie`,
+      ).toBe(true);
+    }
+
+    // Tikken op Amsterdam selecteert die plaats.
+    await page.getByRole("option", { name: /Amsterdam/ }).click();
+    await expect(page).toHaveURL(/naam=Amsterdam/);
+  });
+
   test("shows rate_limited without retry", async ({ page }) => {
     await page.route("**/api/weather?*", async (route) => {
       await route.fulfill({

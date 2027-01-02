@@ -700,6 +700,9 @@ export function WeatherApp() {
       }
       // Mobiel is het zoekveld na een keuze ingeklapt (compacte balk);
       // klap het paneel eerst open, dat focust het veld daarna zelf.
+      // Klap ook de sheet in naar peek: uitgeklapt ligt hij over de
+      // zoeksuggesties heen en zijn die niet aan te tikken.
+      setSheetSnap("peek");
       expandTopPanel(true);
     },
     warningsStatus: region === "nl" ? warningsStatus : null,
