@@ -51,6 +51,74 @@ function overlaps(a: Rect, b: Rect) {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
+/** Wait until the measured chrome height (--radar-chrome-height) matches the bar. */
+async function settleChromeHeight(page: Page) {
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const app = document.querySelector(".map-first-app");
+        const bar = document.querySelector('[data-testid="rain-radar-chrome"]');
+        if (!app || !bar) {
+          return Number.NaN;
+        }
+        const measured = Number.parseFloat(
+          getComputedStyle(app).getPropertyValue("--radar-chrome-height"),
+        );
+        return Math.abs(measured - bar.getBoundingClientRect().height);
+      }),
+    )
+    .toBeLessThan(1);
+}
+
+/**
+ * Let the layout effects after a chrome change run out (WeatherApp's
+ * bumpLayout plus the map's double-rAF reframe), so a late zoom reset has
+ * already happened before we measure. Includes a short tail for the
+ * throttled marker syncs that follow a moveend.
+ */
+async function settleMapLayout(page: Page) {
+  await settleChromeHeight(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let frames = 0;
+        const step = () => {
+          frames += 1;
+          if (frames >= 5) {
+            resolve();
+          } else {
+            requestAnimationFrame(step);
+          }
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+  await page.waitForTimeout(250);
+}
+
+/** Gap in px between the bottom of the model zoom hint and the top of the radar chrome. */
+async function hintGapPx(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const hintRect = document
+      .querySelector('[data-testid="model-zoom-hint"]')
+      ?.getBoundingClientRect();
+    const barRect = document
+      .querySelector('[data-testid="rain-radar-chrome"]')
+      ?.getBoundingClientRect();
+    return hintRect && barRect ? barRect.top - hintRect.bottom : Number.NaN;
+  });
+}
+
+/** Turn a layer toggle on/off (no-op when it already has the wanted state). */
+async function setLayerToggle(page: Page, testId: string, on: boolean) {
+  const toggle = page.getByTestId(testId);
+  if ((await toggle.getAttribute("aria-pressed")) === String(on)) {
+    return;
+  }
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", String(on));
+}
+
 async function expectModelLabelsClear(page: Page) {
   const labels = await visibleBoxes(page, '[data-testid="model-grid-label"]', "model-grid-label--hidden");
   const stations = await visibleBoxes(page, '[data-testid="station-marker"]', "station-marker--hidden");
@@ -231,7 +299,7 @@ test.describe("Verwachting (model) layer", () => {
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached();
   });
 
-  test("ew2-02: op mobiel blijft de zoomhint >= 8 px boven het uitgeklapte radarpaneel", async ({
+  test("ew2-02: op mobiel staat de zoomhint >= 8 px boven het radarpaneel in alle vier toestanden", async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -241,104 +309,128 @@ test.describe("Verwachting (model) layer", () => {
     test.setTimeout(180_000);
     await openAmsterdam(page);
     await pauseRadarAnimation(page);
-    // Het pass-criterium geldt voor het uitgeklapte radarpaneel (de default
-    // storage state van de config klapt de balk uit).
-    await expect(page.getByTestId("rain-radar-chrome")).toBeVisible();
-    await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "false");
+
+    const chrome = page.getByTestId("rain-radar-chrome");
+    const barToggle = page.getByTestId("rain-radar-bar-toggle");
+    const hint = page.getByTestId("model-zoom-hint");
+
+    // De modelknop zit in het lagenpaneel: zorg dat dat open staat.
+    if ((await chrome.getAttribute("data-collapsed")) !== "false") {
+      await barToggle.click();
+    }
+    await expect(chrome).toHaveAttribute("data-collapsed", "false");
 
     // De hint verschijnt alleen als de modellaag aan staat en de zoom boven
     // de modeldrempel (10) ligt.
-    const modelToggle = page.getByTestId("model-layer-toggle");
-    await expect(modelToggle).toBeVisible();
-    if ((await modelToggle.getAttribute("aria-pressed")) !== "true") {
-      await modelToggle.click();
-    }
-    await expect(modelToggle).toHaveAttribute("aria-pressed", "true");
+    await setLayerToggle(page, "model-layer-toggle", true);
 
-    const hint = page.getByTestId("model-zoom-hint");
+    // Eenmalig inzoomen naar 11. De zoomfix (ew2-04) voorkomt dat de
+    // toestandswissels hieronder de kaart opnieuw framen, dus na elke wissel
+    // wordt niet opnieuw ingezoomd.
+    await zoomUntil(page, (zoom) => zoom >= 11, "in", { stopOnDisabled: true });
+    await expect(hint).toBeVisible({ timeout: 15_000 });
 
-    // Een hogere balk verandert de fitPadding en framet de kaart opnieuw
-    // (zoom reset), dus na elke toestandswissel weer inzoomen tot de hint
-    // terug is. Eerst wachten tot de gemeten balkhoogte
-    // (--radar-chrome-height) overeenkomt met de werkelijke balk, dan staat
-    // de hint op zijn definitieve positie.
-    const settleChromeHeight = async () => {
-      await expect
-        .poll(async () =>
-          page.evaluate(() => {
-            const app = document.querySelector(".map-first-app");
-            const bar = document.querySelector('[data-testid="rain-radar-chrome"]');
-            if (!app || !bar) {
-              return Number.NaN;
-            }
-            const measured = Number.parseFloat(
-              getComputedStyle(app).getPropertyValue("--radar-chrome-height"),
-            );
-            return Math.abs(measured - bar.getBoundingClientRect().height);
-          }),
-        )
-        .toBeLessThan(1);
-    };
-    const zoomToHint = async () => {
-      await zoomUntil(page, (zoom) => zoom >= 11, "in", { stopOnDisabled: true });
-      await expect(hint).toBeVisible({ timeout: 15_000 });
-    };
-    const hintGapPx = () =>
-      page.evaluate(() => {
-        const hintRect = document
-          .querySelector('[data-testid="model-zoom-hint"]')
-          ?.getBoundingClientRect();
-        const barRect = document
-          .querySelector('[data-testid="rain-radar-chrome"]')
-          ?.getBoundingClientRect();
-        return hintRect && barRect ? barRect.top - hintRect.bottom : Number.NaN;
-      });
-    const setToggle = async (testId: string, on: boolean) => {
-      const toggle = page.getByTestId(testId);
-      if ((await toggle.getAttribute("aria-pressed")) === String(on)) {
-        return;
-      }
-      await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-pressed", String(on));
-    };
     // Pass-criterium ew2-02: afstand onderkant hint -> bovenkant radarpaneel
-    // >= 8 px, in elke toestand.
+    // >= 8 px, in elk van de vier toestanden van het mobiele paneel.
     const expectGap = async (state: string) => {
-      // Een laattijdige reframe (zoom reset) kan de hint net verbergen op
-      // het meetmoment; in dat geval opnieuw inzoomen en meten.
-      let gap = Number.NaN;
-      for (let attempt = 0; attempt < 3 && !Number.isFinite(gap); attempt += 1) {
-        await settleChromeHeight();
-        await zoomToHint();
-        gap = await hintGapPx();
-      }
+      await settleMapLayout(page);
+      await expect(hint, `zoomhint zichtbaar (${state})`).toBeVisible();
+      const gap = await hintGapPx(page);
       expect(gap, `gat hint -> radarpaneel (${state})`).toBeGreaterThanOrEqual(8);
     };
 
-    // (1) Uitgeklapt zonder extra lagen: alleen de modellaag aan, legenda dicht.
-    await expectGap("uitgeklapt zonder extra lagen");
+    // (1) Ingeklapt radarpaneel (rain-radar-chrome data-collapsed="true").
+    await barToggle.click();
+    await expect(chrome).toHaveAttribute("data-collapsed", "true");
+    await expectGap("ingeklapt radarpaneel");
 
-    // (2) Met lagen open: ook atmosfeer- en bewolkingslaag aan, legenda dicht.
-    await setToggle("atmosphere-toggle", true);
-    await setToggle("clouds-toggle", true);
+    // (2) Met lagen open (rain-radar-bar-toggle).
+    await barToggle.click();
+    await expect(chrome).toHaveAttribute("data-collapsed", "false");
+    await expect(page.getByTestId("mobile-radar-layers-panel")).toBeVisible();
     await expectGap("met lagen open");
 
-    // (3) Met de legenda open: alleen de modellaag aan, legenda uitgeklapt.
-    await setToggle("atmosphere-toggle", false);
-    await setToggle("clouds-toggle", false);
-    const legendToggle = page.getByTestId("rain-radar-legend-toggle");
-    if (await legendToggle.isVisible()) {
-      await legendToggle.click();
-    }
+    // (3) Met de legenda open (rain-radar-legend-toggle).
+    await page.getByTestId("rain-radar-legend-toggle").click();
     await expect(
       page.getByTestId("rain-radar-legend").getByRole("button", { name: "Sluiten", exact: true }),
     ).toBeVisible();
     await expectGap("met de legenda open");
 
-    // (4) Met alle lagen aan: model + atmosfeer + bewolking, legenda open.
-    await setToggle("atmosphere-toggle", true);
-    await setToggle("clouds-toggle", true);
+    // (4) Met alle lagen aan (model, atmosfeer, bewolking), legenda open.
+    await setLayerToggle(page, "atmosphere-toggle", true);
+    await setLayerToggle(page, "clouds-toggle", true);
     await expectGap("met alle lagen aan");
+  });
+
+  test("ew2-04: op mobiel blijven zoom 11 en de zoomhint behouden bij het openen en sluiten van lagen en legenda", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "mobile-chrome",
+      "Pass-criterium geldt op 390x844 (project mobile-chrome)",
+    );
+    test.setTimeout(180_000);
+    await openAmsterdam(page);
+    await pauseRadarAnimation(page);
+
+    const map = page.getByTestId("rain-radar-map");
+    const chrome = page.getByTestId("rain-radar-chrome");
+    const barToggle = page.getByTestId("rain-radar-bar-toggle");
+    const hint = page.getByTestId("model-zoom-hint");
+
+    // De modelknop zit in het lagenpaneel: zorg dat dat open staat.
+    if ((await chrome.getAttribute("data-collapsed")) !== "false") {
+      await barToggle.click();
+    }
+    await expect(chrome).toHaveAttribute("data-collapsed", "false");
+    await setLayerToggle(page, "model-layer-toggle", true);
+
+    // Eenmalig inzoomen naar 11 (boven de modeldrempel); daarna nooit meer.
+    await zoomUntil(page, (zoom) => zoom >= 11, "in", { stopOnDisabled: true });
+    await expect(map).toHaveAttribute("data-map-zoom", "11");
+    await expect(hint).toBeVisible({ timeout: 15_000 });
+
+    // Na elke wisseling de layout-effects laten uitlopen en dan meten: de
+    // zoom moet 11 blijven en de hint zichtbaar, zonder opnieuw in te zoomen.
+    const expectZoomAndHintKept = async (state: string) => {
+      await settleMapLayout(page);
+      await expect(map, `zoom blijft 11 (${state})`).toHaveAttribute("data-map-zoom", "11");
+      await expect(hint, `zoomhint blijft zichtbaar (${state})`).toBeVisible();
+    };
+
+    // Radarlagen sluiten en openen (knop Lagen/Sluit).
+    await barToggle.click();
+    await expect(chrome).toHaveAttribute("data-collapsed", "true");
+    await expectZoomAndHintKept("lagen gesloten");
+    await barToggle.click();
+    await expect(chrome).toHaveAttribute("data-collapsed", "false");
+    await expectZoomAndHintKept("lagen open");
+
+    // Legenda openen en sluiten (Legenda/Sluiten in rain-radar-legend).
+    const legendToggle = page.getByTestId("rain-radar-legend-toggle");
+    await legendToggle.click();
+    const legendClose = page
+      .getByTestId("rain-radar-legend")
+      .getByRole("button", { name: "Sluiten", exact: true });
+    await expect(legendClose).toBeVisible();
+    await expectZoomAndHintKept("legenda open");
+    await legendClose.click();
+    await expect(legendToggle).toBeVisible();
+    await expectZoomAndHintKept("legenda gesloten");
+
+    // De recenter-knop ("Terug naar locatie") werkt ook na een gebruikerszoom:
+    // hij centreert opnieuw op de locatie zonder de zoom te resetten. Het
+    // fit-centrum (5.285, 52.165) ligt niet op Amsterdam, dus dit is een
+    // echte verplaatsing.
+    const recenter = page.getByTestId("map-recenter");
+    await expect(recenter).toBeVisible();
+    await recenter.click();
+    await expect
+      .poll(async () => map.getAttribute("data-map-center-lat"), { timeout: 10_000 })
+      .toBe("52.370");
+    await expect(map).toHaveAttribute("data-map-center-lng", "4.900");
+    await expectZoomAndHintKept("na recenter");
   });
 
   test("choice is remembered after a reload", async ({ page }) => {
