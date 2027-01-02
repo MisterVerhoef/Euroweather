@@ -126,12 +126,36 @@ test.describe("regenradar", () => {
     page,
   }) => {
     const forecastFrameRequests: string[] = [];
-    await openAmsterdamOnMap(page);
+    // The app prefetches the whole timeline (including the last forecast
+    // frame) as soon as the times are in, and serves frames from its client
+    // cache afterwards. Register the listener before opening the page,
+    // otherwise the forecast-frame request has already happened (or is
+    // served from cache) by the time openAmsterdamOnMap returns.
     page.on("request", (request) => {
       if (request.url().includes("/api/radar/forecast/frame")) {
         forecastFrameRequests.push(request.url());
       }
     });
+    // Independent source of truth for the last forecast step: the mocked
+    // /api/radar/forecast/times payload the app actually received.
+    const forecastTimesResponse = page.waitForResponse((response) =>
+      response.url().includes("/api/radar/forecast/times"),
+    );
+    await openAmsterdamOnMap(page);
+    const forecastTimes = (await forecastTimesResponse).json() as Promise<{
+      referenceTime: string;
+      times: string[];
+    }>;
+    const { referenceTime, times } = await forecastTimes;
+    const lastForecastTime = times[times.length - 1]!;
+    const lastFrameRequest = () =>
+      forecastFrameRequests
+        .map((requestUrl) => new URL(requestUrl))
+        .find(
+          (parsed) =>
+            parsed.pathname === "/api/radar/forecast/frame" &&
+            parsed.searchParams.get("time") === lastForecastTime,
+        );
     const slider = page.getByTestId("rain-radar-slider");
     await expect(slider).toHaveAttribute("max", "35", { timeout: 15_000 });
     await slider.fill("35");
@@ -142,13 +166,15 @@ test.describe("regenradar", () => {
     await expect(page.getByTestId("rain-radar-clock")).toContainText(
       "+120 min (verwachting)",
     );
+    // The last forecast frame (last time) must have been requested with its
+    // reference and time — not just any other forecast frame.
     await expect
-      .poll(() => forecastFrameRequests.length, { timeout: 15_000 })
-      .toBeGreaterThan(0);
-    const url = new URL(forecastFrameRequests[0]!);
+      .poll(() => lastFrameRequest() !== undefined, { timeout: 15_000 })
+      .toBe(true);
+    const url = lastFrameRequest()!;
     expect(url.pathname).toBe("/api/radar/forecast/frame");
-    expect(url.searchParams.get("reference")).toBeTruthy();
-    expect(url.searchParams.get("time")).toBeTruthy();
+    expect(url.searchParams.get("reference")).toBe(referenceTime);
+    expect(url.searchParams.get("time")).toBe(lastForecastTime);
   });
 
   test("stap vooruit vanaf nu gaat naar +5 min (verwachting)", async ({ page }) => {
